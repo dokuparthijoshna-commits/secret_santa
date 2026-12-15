@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import Navbar from './components/Navbar';
+import Home from './pages/Home';
+import Login from './pages/Login';
+import Dashboard from './pages/Dashboard';
+import CreateGroup from './pages/CreateGroup';
+import JoinGroup from './pages/JoinGroup';
+import Wishlist from './pages/Wishlist';
+import Reveal from './pages/Reveal';
+import Recommendations from './pages/Recommendations';
+import { getCurrentUser } from './services/auth';
+
+const SNOWFLAKES = [
+  { x: '6%', size: '0.85rem', duration: '14s', delay: '-2s', sway: '16px', opacity: 0.45 },
+  { x: '13%', size: '1.1rem', duration: '18s', delay: '-9s', sway: '-20px', opacity: 0.35 },
+  { x: '22%', size: '0.75rem', duration: '12s', delay: '-5s', sway: '14px', opacity: 0.5 },
+  { x: '31%', size: '1rem', duration: '16s', delay: '-11s', sway: '-18px', opacity: 0.35 },
+  { x: '40%', size: '0.8rem', duration: '13s', delay: '-3s', sway: '22px', opacity: 0.45 },
+  { x: '49%', size: '1.15rem', duration: '19s', delay: '-7s', sway: '-14px', opacity: 0.3 },
+  { x: '58%', size: '0.85rem', duration: '15s', delay: '-12s', sway: '18px', opacity: 0.48 },
+  { x: '67%', size: '1.05rem', duration: '17s', delay: '-4s', sway: '-22px', opacity: 0.36 },
+  { x: '76%', size: '0.78rem', duration: '12.5s', delay: '-8s', sway: '14px', opacity: 0.5 },
+  { x: '84%', size: '1.1rem', duration: '16.5s', delay: '-1s', sway: '-16px', opacity: 0.38 },
+  { x: '92%', size: '0.9rem', duration: '14.5s', delay: '-6s', sway: '12px', opacity: 0.44 },
+  { x: '97%', size: '0.75rem', duration: '13.5s', delay: '-10s', sway: '-12px', opacity: 0.4 },
+];
+
+export default function App() {
+  const [user, setUser] = useState(() => getCurrentUser());
+  const [snowRunning, setSnowRunning] = useState(true);
+
+  useEffect(() => {
+    const syncAuth = () => setUser(getCurrentUser());
+    window.addEventListener('sss-auth-change', syncAuth);
+    window.addEventListener('storage', syncAuth);
+    return () => {
+      window.removeEventListener('sss-auth-change', syncAuth);
+      window.removeEventListener('storage', syncAuth);
+    };
+  }, []);
+
+  return (
+    <div className="app-shell">
+      <div className="snow-layer" data-running={snowRunning ? 'true' : 'false'} aria-hidden="true">
+        {SNOWFLAKES.map((flake, idx) => (
+          <span
+            key={idx}
+            className="snowflake"
+            style={{
+              '--flake-x': flake.x,
+              '--flake-size': flake.size,
+              '--flake-duration': flake.duration,
+              '--flake-delay': flake.delay,
+              '--flake-sway': flake.sway,
+              '--flake-opacity': flake.opacity,
+            }}
+          >
+            ❄
+          </span>
+        ))}
+      </div>
+
+      <Navbar
+        user={user}
+        snowRunning={snowRunning}
+        onToggleSnow={() => setSnowRunning((prev) => !prev)}
+      />
+
+      <main className="main-content">
+        <Routes>
+          <Route path="/" element={<Home user={user} />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/dashboard" element={<Dashboard user={user} />} />
+          <Route path="/create" element={<CreateGroup user={user} />} />
+          <Route path="/join" element={<JoinGroup user={user} />} />
+          <Route path="/wishlist" element={<Wishlist user={user} />} />
+          <Route path="/reveal" element={<Reveal user={user} />} />
+          <Route path="/recommendations" element={<Recommendations user={user} />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+
+      <footer className="site-footer">
+        Secret Santa, Sorted • AWS Winter Hacks 2026 • Phase 1 Frontend Prototype (Ready for Phase 2–5 AWS Integration)
+      </footer>
+    </div>
+  );
+}
