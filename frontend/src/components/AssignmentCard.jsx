@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Eye, EyeOff, Lock, MessageSquareMore, Sparkles, Gift } from 'lucide-react';
+import { EyeOff, Gift, Lock, MessageSquareMore, Sparkles } from 'lucide-react';
 import { formatCurrency } from '../services/api';
 
 const GIFT_STATUSES = ['Searching', 'Ordered', 'Wrapped', 'Ready for Exchange'];
@@ -28,20 +28,31 @@ export default function AssignmentCard({
         </span>
       </div>
 
-      <h2 id="assignment-heading" style={{ fontSize: 'clamp(1.4rem, 2.5vw, 1.9rem)', marginBottom: '0.5rem' }}>
-        {revealed ? 'Your Secret Santa Assignment Is Ready!' : 'Your Secret Santa Envelope Is Sealed'}
+      <h2 id="assignment-heading" style={{ fontSize: 'clamp(1.45rem, 2.5vw, 1.95rem)', marginBottom: '0.65rem' }}>
+        {revealed ? 'Your Secret Santa Match Is Ready!' : 'Your Secret Santa Envelope Is Sealed'}
       </h2>
 
       {!revealed ? (
-        <div style={{ maxWidth: '480px', marginInline: 'auto' }}>
-          <p className="mb-3">
-            Make sure nobody is peeking at your screen before unwrapping your assigned recipient for{' '}
+        <div style={{ maxWidth: '480px', marginInline: 'auto', display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+          <p style={{ marginBottom: 0 }}>
+            Make sure nobody is glancing at your screen before breaking the wax seal for{' '}
             <strong>{event.name}</strong>.
           </p>
-          <button type="button" className="btn btn-gold" onClick={onToggleReveal}>
-            <Eye size={18} aria-hidden="true" />
-            <span>Unwrap My Assignment</span>
+
+          <button
+            type="button"
+            className="wax-seal-btn"
+            onClick={onToggleReveal}
+            aria-label="Break wax seal and unwrap your Secret Santa assignment"
+          >
+            <Gift size={36} aria-hidden="true" />
           </button>
+
+          <div>
+            <button type="button" className="btn btn-gold" onClick={onToggleReveal}>
+              <span>Break Seal &amp; Unwrap</span>
+            </button>
+          </div>
         </div>
       ) : (
         <div>
@@ -63,7 +74,6 @@ export default function AssignmentCard({
               fontFamily: 'var(--font-display)',
               fontSize: 'clamp(2.25rem, 5vw, 3.25rem)',
               fontWeight: 700,
-              color: '#ffffff',
               marginBottom: '0.5rem',
             }}
           >
@@ -71,7 +81,7 @@ export default function AssignmentCard({
           </p>
 
           <p style={{ maxWidth: '46ch', marginInline: 'auto', marginBottom: '1.5rem' }}>
-            Time to find a thoughtful gift that makes them smile. Other participants&apos; pairings stay hidden.
+            Every other pairing stays completely hidden. Use their wishlist, ask an anonymous question, or explore personalised gift ideas below.
           </p>
 
           <div className="flex-wrap" style={{ justifyContent: 'center', marginBottom: '1.5rem' }}>
@@ -80,7 +90,7 @@ export default function AssignmentCard({
               className="btn btn-primary"
             >
               <Sparkles size={17} aria-hidden="true" />
-              <span>Get AI Gift Suggestions</span>
+              <span>Find Perfect Gifts</span>
             </Link>
 
             <button type="button" className="btn btn-secondary" onClick={onOpenAskModal}>
@@ -90,27 +100,18 @@ export default function AssignmentCard({
 
             <button type="button" className="btn btn-ghost" onClick={onToggleReveal}>
               <EyeOff size={17} aria-hidden="true" />
-              <span>Hide Card</span>
+              <span>Re-Seal Card</span>
             </button>
           </div>
 
-          <div
-            style={{
-              maxWidth: '420px',
-              marginInline: 'auto',
-              padding: '0.9rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              background: 'rgba(0, 0, 0, 0.28)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
+          <div className="gift-tracker-box">
             <label
               htmlFor="gift-status-select"
               className="field-label"
               style={{ justifyContent: 'center', marginBottom: '0.5rem' }}
             >
               <Gift size={15} aria-hidden="true" />
-              <span>Your Gift Preparation Status</span>
+              <span>Gift Progress Tracker</span>
             </label>
             <select
               id="gift-status-select"

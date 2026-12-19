@@ -73,7 +73,7 @@ export async function signIn({ email, password }) {
   const existing = users.find((u) => u.email.toLowerCase() === normalizedEmail);
   if (!existing) {
     throw new Error(
-      'No account found for that email in Phase 1 local demo. Sign up or use a Demo Account.'
+      'No account found for that email. Create a free account or choose a guest profile below.'
     );
   }
   if (!existing.verified) {
@@ -132,6 +132,31 @@ export async function demoSignIn(userId = 'user-joshna') {
   localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
   window.dispatchEvent(new Event('sss-auth-change'));
   return user;
+}
+
+export async function ensureGuestUser(name) {
+  const existing = getCurrentUser();
+  if (existing) return existing;
+
+  const cleanName = (name || '').trim() || 'Organiser';
+  const users = loadUsers();
+  const matched = users.find((u) => u.name.toLowerCase() === cleanName.toLowerCase());
+  if (matched) {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(matched));
+    window.dispatchEvent(new Event('sss-auth-change'));
+    return matched;
+  }
+
+  const guest = {
+    id: `user-${Date.now().toString(36)}`,
+    name: cleanName,
+    email: `${cleanName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'guest'}@example.com`,
+    verified: true,
+  };
+  saveUsers([...users, guest]);
+  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(guest));
+  window.dispatchEvent(new Event('sss-auth-change'));
+  return guest;
 }
 
 export async function signOut() {

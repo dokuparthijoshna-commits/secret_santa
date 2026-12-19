@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -82,7 +82,24 @@ export default function App() {
       </main>
 
       <footer className="site-footer">
-        Secret Santa, Sorted • AWS Winter Hacks 2026 • Phase 1 Frontend Prototype (Ready for Phase 2–5 AWS Integration)
+        <div className="footer-inner">
+          <div>
+            <strong style={{ color: 'var(--text-snow)', fontFamily: 'var(--font-display)' }}>
+              Secret Santa, Sorted
+            </strong>
+            <span style={{ marginLeft: '0.6rem' }}>
+              — The joy of giving. The magic of surprises. The secret stays safe.
+            </span>
+          </div>
+
+          <nav className="footer-links" aria-label="Footer navigation">
+            <Link to="/create">Create Event</Link>
+            <Link to="/join">Join Group</Link>
+            <Link to="/wishlist">Wishlist</Link>
+            <Link to="/reveal">Reveal</Link>
+            <Link to="/recommendations">Gift Finder</Link>
+          </nav>
+        </div>
       </footer>
     </div>
   );

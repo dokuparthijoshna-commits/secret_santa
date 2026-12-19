@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Calendar, Search, UserPlus, Users } from 'lucide-react';
+import { Calendar, Leaf, Search, UserPlus, Users } from 'lucide-react';
 import { demoSignIn } from '../services/auth';
 import { formatCurrency, getEventByCode, joinEvent } from '../services/api';
+
+const SAMPLE_CODES = ['ECOSWAP6', 'WINTER26'];
 
 export default function JoinGroup({ user }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [code, setCode] = useState(() => searchParams.get('code') || 'AWSHACK6');
+  const [code, setCode] = useState(() => searchParams.get('code') || 'ECOSWAP6');
   const [previewEvent, setPreviewEvent] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,22 +54,22 @@ export default function JoinGroup({ user }) {
       <div className="page-head">
         <div>
           <h1>Join a Secret Santa Group</h1>
-          <p>Enter the joining code from your organiser (try <code>AWSHACK6</code> or <code>WINTER26</code>).</p>
+          <p>Enter the invite code shared by your organiser to view the group and add your wishlist.</p>
         </div>
       </div>
 
       {!user && (
         <div className="status-banner info mb-2">
           <div>
-            <strong>Sign in required to join:</strong>{' '}
-            <Link to="/login">Login / Sign Up</Link> or{' '}
+            <strong>Sign in to join a group:</strong>{' '}
+            <Link to="/login">Sign In / Create Account</Link> or{' '}
             <button
               type="button"
               className="btn btn-gold btn-sm"
               style={{ marginLeft: '0.5rem' }}
               onClick={() => demoSignIn('user-joshna')}
             >
-              Demo as Joshna
+              Try as Guest (Joshna)
             </button>
           </div>
         </div>
@@ -85,7 +87,7 @@ export default function JoinGroup({ user }) {
             Event Joining Code <span className="required-star" aria-hidden="true">*</span>
           </label>
           <span id="invite-code-hint" className="field-hint">
-            Codes are case-insensitive (e.g., AWSHACK6).
+            Codes are not case-sensitive. Click a sample code below or type your own.
           </span>
           <input
             id="invite-code"
@@ -96,10 +98,23 @@ export default function JoinGroup({ user }) {
             required
             minLength={4}
             aria-describedby="invite-code-hint"
-            placeholder="e.g., AWSHACK6"
+            placeholder="e.g., ECOSWAP6"
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
           />
+          <div className="chip-row mt-1">
+            {SAMPLE_CODES.map((sample) => (
+              <button
+                key={sample}
+                type="button"
+                className="chip chip-btn"
+                aria-pressed={code.trim().toUpperCase() === sample}
+                onClick={() => setCode(sample)}
+              >
+                Sample: {sample}
+              </button>
+            ))}
+          </div>
         </div>
 
         <button type="submit" className="btn btn-primary" disabled={busy || !previewEvent}>
@@ -112,7 +127,7 @@ export default function JoinGroup({ user }) {
         <section className="card card-highlight" aria-labelledby="event-preview-heading">
           <div className="card-header">
             <div>
-              <span className="badge badge-gold mb-1">Event Found</span>
+              <span className="badge badge-gold mb-1">Group Found</span>
               <h2 id="event-preview-heading" style={{ fontSize: '1.4rem', marginBottom: '0.2rem' }}>
                 {previewEvent.name}
               </h2>
@@ -120,7 +135,15 @@ export default function JoinGroup({ user }) {
                 Organised by {previewEvent.organizerName}
               </span>
             </div>
-            <span className="badge badge-emerald">{previewEvent.status}</span>
+            <div className="flex-wrap" style={{ gap: '0.4rem' }}>
+              {previewEvent.sustainableDefault && (
+                <span className="badge badge-emerald">
+                  <Leaf size={12} aria-hidden="true" />
+                  <span>Eco Mode</span>
+                </span>
+              )}
+              <span className="badge badge-emerald">{previewEvent.status}</span>
+            </div>
           </div>
 
           <p>{previewEvent.description}</p>

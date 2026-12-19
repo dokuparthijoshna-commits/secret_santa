@@ -24,7 +24,7 @@ const NAV_ITEMS = [
   { to: '/join', label: 'Join', icon: UserPlus },
   { to: '/wishlist', label: 'Wishlist', icon: HeartHandshake },
   { to: '/reveal', label: 'Reveal', icon: Eye },
-  { to: '/recommendations', label: 'AI Gifts', icon: Sparkles },
+  { to: '/recommendations', label: 'Gift Finder', icon: Sparkles },
 ];
 
 export default function Navbar({ user, snowRunning, onToggleSnow }) {
@@ -57,7 +57,7 @@ export default function Navbar({ user, snowRunning, onToggleSnow }) {
           </span>
           <span>
             <span className="brand-title">Secret Santa, Sorted</span>
-            <span className="brand-sub">AWS Winter Hacks 2026</span>
+            <span className="brand-sub">Private Gift Exchange</span>
           </span>
         </Link>
 
@@ -92,8 +92,11 @@ export default function Navbar({ user, snowRunning, onToggleSnow }) {
           <div className="nav-desktop-auth flex-wrap" style={{ gap: '0.5rem' }}>
             {user ? (
               <>
-                <span className="badge badge-gold" title={`Signed in as ${user.email}`}>
-                  {user.name}
+                <span className="chip" style={{ padding: '0.28rem 0.7rem 0.28rem 0.35rem' }} title={`Signed in as ${user.email}`}>
+                  <span className="avatar-dot" aria-hidden="true">
+                    {user.name.charAt(0).toUpperCase()}
+                  </span>
+                  <span>{user.name}</span>
                 </span>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout}>
                   <LogOut size={15} aria-hidden="true" />
@@ -103,7 +106,7 @@ export default function Navbar({ user, snowRunning, onToggleSnow }) {
             ) : (
               <Link to="/login" className="btn btn-primary btn-sm">
                 <LogIn size={15} aria-hidden="true" />
-                <span>Login / Sign Up</span>
+                <span>Sign In</span>
               </Link>
             )}
           </div>
@@ -178,7 +181,12 @@ export default function Navbar({ user, snowRunning, onToggleSnow }) {
         <div className="flex-between" style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '1rem' }}>
           {user ? (
             <>
-              <span className="badge badge-gold">Signed in: {user.name}</span>
+              <span className="chip">
+                <span className="avatar-dot" aria-hidden="true">
+                  {user.name.charAt(0).toUpperCase()}
+                </span>
+                <span>{user.name}</span>
+              </span>
               <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout}>
                 <LogOut size={15} aria-hidden="true" />
                 <span>Logout</span>
@@ -192,7 +200,7 @@ export default function Navbar({ user, snowRunning, onToggleSnow }) {
               onClick={() => setDrawerOpen(false)}
             >
               <LogIn size={16} aria-hidden="true" />
-              <span>Login / Sign Up</span>
+              <span>Sign In / Get Started</span>
             </Link>
           )}
         </div>

@@ -1,6 +1,7 @@
 /**
- * Phase 1 Local State & API Contract Service.
- * Structured to mirror the future AWS API Gateway + Lambda + DynamoDB + Bedrock endpoints.
+ * Frontend-Only Local State & Service Layer.
+ * Implements AI Gift Intelligence, Sustainable Gift Mode, Two-Way Anonymous Ask Your Santa,
+ * and Privacy-First Blind Assignment previews in localStorage.
  */
 
 const DATA_STORAGE_KEY = 'sss_events_store_v1';
@@ -30,6 +31,7 @@ function createInitialStore() {
         currency: 'INR',
         joinCode: 'WINTER26',
         minParticipants: 4,
+        sustainableDefault: false,
         organizerId: 'user-joshna',
         organizerName: 'Joshna',
         status: 'Draw Complete',
@@ -40,9 +42,13 @@ function createInitialStore() {
           { id: 'user-ananya', name: 'Ananya', email: 'ananya@example.com' },
         ],
         exclusions: [
-          { giverId: 'user-rahul', giverName: 'Rahul', receiverId: 'user-priya', receiverName: 'Priya' },
+          {
+            giverId: 'user-rahul',
+            giverName: 'Rahul',
+            receiverId: 'user-priya',
+            receiverName: 'Priya',
+          },
         ],
-        // Phase 1 preview mapping matching the design doc example
         assignments: {
           'user-joshna': 'user-rahul',
           'user-rahul': 'user-priya',
@@ -58,41 +64,65 @@ function createInitialStore() {
             interests: ['Cozy Reads', 'Specialty Coffee', 'Stationery'],
             favouriteColour: 'Forest Green',
             favouriteFood: 'Dark Chocolate & Hazelnut',
-            desiredGifts: ['Pour-over coffee dripper', 'Hardcover mystery novel', 'Scented soy candle'],
+            desiredGifts: [
+              'Pour-over coffee dripper',
+              'Hardcover mystery novel',
+              'Handmade soy candle',
+            ],
             dislikes: ['Strong floral scents', 'Novelty mugs'],
             categories: ['Books', 'Home & Cozy', 'Food & Coffee'],
             budgetPreference: '₹600–₹1000',
             wishlistUrl: '',
+            preferEco: true,
+            ecoTags: ['Handmade / DIY', 'Locally Sourced'],
           },
           'user-rahul': {
             interests: ['Gaming', 'Technology', 'Books'],
             favouriteColour: 'Matte Black',
             favouriteFood: 'Salted Caramel & Cold Brew',
-            desiredGifts: ['Mechanical Keyboard Keycaps', 'Gaming Mouse Pad', 'Science Fiction Book'],
+            desiredGifts: [
+              'Mechanical Keyboard Keycaps',
+              'Gaming Mouse Pad',
+              'Science Fiction Book',
+            ],
             dislikes: ['Perfumes', 'Woollen sweaters'],
             categories: ['Tech & Gaming', 'Books', 'Desk Setup'],
             budgetPreference: '₹500–₹1000',
             wishlistUrl: 'https://example.com/rahul-wishlist',
+            preferEco: false,
+            ecoTags: [],
           },
           'user-priya': {
             interests: ['Botanicals', 'Watercolor Art', 'Baking'],
             favouriteColour: 'Terracotta & Sage',
             favouriteFood: 'Matcha Cookies',
-            desiredGifts: ['Watercolor travel tin', 'Ceramic planter', 'Silicone baking mat'],
+            desiredGifts: [
+              'Watercolor travel tin',
+              'Ceramic planter',
+              'Silicone baking mat',
+            ],
             dislikes: ['Plastic trinkets', 'Energy drinks'],
             categories: ['Art & Craft', 'Home & Cozy', 'Kitchen'],
             budgetPreference: '₹500–₹1000',
             wishlistUrl: '',
+            preferEco: true,
+            ecoTags: ['Handmade / DIY', 'Zero-Waste & Reusable'],
           },
           'user-ananya': {
             interests: ['Fitness', 'Podcasts', 'Travel'],
             favouriteColour: 'Midnight Blue',
             favouriteFood: 'Trail Mix & Espresso',
-            desiredGifts: ['Insulated steel bottle', 'Packing cubes', 'Wireless desk charger'],
+            desiredGifts: [
+              'Insulated steel bottle',
+              'Packing cubes',
+              'Wireless desk charger',
+            ],
             dislikes: ['Sugary candies', 'Perfumes'],
             categories: ['Travel & Lifestyle', 'Tech & Accessories'],
             budgetPreference: '₹700–₹1000',
             wishlistUrl: '',
+            preferEco: true,
+            ecoTags: ['Zero-Waste & Reusable'],
           },
         },
         anonymousThreads: {
@@ -100,28 +130,29 @@ function createInitialStore() {
             {
               id: 'msg-1',
               senderRole: 'santa',
-              text: 'Hey! Do you prefer sci-fi space operas or cyberpunk thrillers?',
-              createdAt: '2026-12-15T10:20:00Z',
+              text: 'Do you prefer handmade gifts or something useful for your desk?',
+              createdAt: '2026-12-16T10:20:00Z',
             },
             {
               id: 'msg-2',
               senderRole: 'recipient',
-              text: 'Love cyberpunk and hard sci-fi! Bonus points if it has sleek matte cover art.',
-              createdAt: '2026-12-15T11:05:00Z',
+              text: 'Something practical for my desk or a sleek matte sci-fi hardcover would be awesome!',
+              createdAt: '2026-12-16T11:05:00Z',
             },
           ],
         },
       },
       {
         id: 'evt-aws-hacks-2026',
-        name: 'AWS Winter Hacks Team Swap',
+        name: 'Studio Eco Gift Swap',
         description:
-          'Cloud builders gift exchange before demo day. Open for teammates to join and add wishlists!',
+          'Sustainable, low-waste team gift exchange. Open for friends to join, add wishlists, and draw names privately.',
         exchangeDate: '2026-12-21',
         budget: 800,
         currency: 'INR',
-        joinCode: 'AWSHACK6',
+        joinCode: 'ECOSWAP6',
         minParticipants: 4,
+        sustainableDefault: true,
         organizerId: 'user-joshna',
         organizerName: 'Joshna',
         status: 'Registration Open',
@@ -130,7 +161,14 @@ function createInitialStore() {
           { id: 'user-rahul', name: 'Rahul', email: 'rahul@example.com' },
           { id: 'user-ananya', name: 'Ananya', email: 'ananya@example.com' },
         ],
-        exclusions: [],
+        exclusions: [
+          {
+            giverId: 'user-joshna',
+            giverName: 'Joshna',
+            receiverId: 'user-ananya',
+            receiverName: 'Ananya',
+          },
+        ],
         assignments: {},
         giftStatuses: {},
         wishlists: {
@@ -138,11 +176,17 @@ function createInitialStore() {
             interests: ['Cloud Architecture', 'Coffee', 'Desk Plants'],
             favouriteColour: 'Amber Gold',
             favouriteFood: 'Cinnamon Roll',
-            desiredGifts: ['Mini desk succulent', 'Sticker pack', 'Stainless coffee tumbler'],
-            dislikes: ['Perfumes'],
+            desiredGifts: [
+              'Mini desk succulent',
+              'Reusable bamboo tumbler',
+              'Recycled dot-grid notebook',
+            ],
+            dislikes: ['Perfumes', 'Single-use plastics'],
             categories: ['Tech & Desk', 'Home & Cozy'],
             budgetPreference: '₹400–₹800',
             wishlistUrl: '',
+            preferEco: true,
+            ecoTags: ['Zero-Waste & Reusable', 'Locally Sourced'],
           },
         },
         anonymousThreads: {},
@@ -172,7 +216,9 @@ function saveStore(store) {
 export async function listMyEvents(userId) {
   const store = loadStore();
   if (!userId) return [];
-  return store.events.filter((evt) => evt.members.some((m) => m.id === userId));
+  return store.events.filter(
+    (evt) => evt.organizerId === userId || evt.members.some((m) => m.id === userId)
+  );
 }
 
 export async function getEventById(eventId) {
@@ -193,6 +239,19 @@ export async function createEvent(payload, organizer) {
     throw new Error(`Joining code "${normalizedCode}" is already taken. Generate a new code.`);
   }
 
+  const participants = (payload.participants || []).map((participant) => ({
+    id: participant.id,
+    name: participant.name.trim(),
+    email: (participant.email || '').trim(),
+  }));
+  const members =
+    payload.includeOrganizer === false
+      ? participants.filter((participant) => participant.id !== organizer.id)
+      : [
+          { id: organizer.id, name: organizer.name, email: organizer.email },
+          ...participants.filter((participant) => participant.id !== organizer.id),
+        ];
+
   const newEvent = {
     id: `evt-${Date.now().toString(36)}`,
     name: payload.name.trim(),
@@ -201,11 +260,12 @@ export async function createEvent(payload, organizer) {
     budget: Number(payload.budget),
     currency: payload.currency || 'INR',
     joinCode: normalizedCode,
-    minParticipants: Number(payload.minParticipants) || 4,
+    minParticipants: Number(payload.minParticipants) || 3,
+    sustainableDefault: Boolean(payload.sustainableDefault),
     organizerId: organizer.id,
     organizerName: organizer.name,
     status: 'Registration Open',
-    members: [{ id: organizer.id, name: organizer.name, email: organizer.email }],
+    members,
     exclusions: payload.exclusions || [],
     assignments: {},
     giftStatuses: {},
@@ -241,6 +301,108 @@ export async function joinEvent(joinCode, user) {
     saveStore(store);
   }
   return event;
+}
+
+/**
+ * Frontend-only helper so evaluators can add Priya to the open demo group
+ * and test the privacy-first blind draw immediately.
+ */
+export async function addDemoParticipant(eventId, participant) {
+  const store = loadStore();
+  const idx = store.events.findIndex((evt) => evt.id === eventId);
+  if (idx === -1) throw new Error('Event not found.');
+  const event = store.events[idx];
+  if (event.status === 'Draw Complete') {
+    throw new Error('Event is already locked after the draw.');
+  }
+  if (!event.members.some((m) => m.id === participant.id)) {
+    event.members.push(participant);
+    store.events[idx] = event;
+    saveStore(store);
+  }
+  return event;
+}
+
+function shuffleCopy(list) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Privacy-first Frontend Preview Draw:
+ * Runs constraint-based backtracking, persists sealed pairings, and returns ONLY
+ * audit metadata — never returning the full pairing map to the organiser UI.
+ */
+export async function runBlindPreviewDraw(eventId, requesterId) {
+  const store = loadStore();
+  const idx = store.events.findIndex((evt) => evt.id === eventId);
+  if (idx === -1) throw new Error('Event not found.');
+
+  const event = store.events[idx];
+  if (event.organizerId !== requesterId) {
+    throw new Error('Only the event organiser can trigger the draw.');
+  }
+  if (event.status === 'Draw Complete') {
+    throw new Error('Assignments are already sealed and locked.');
+  }
+  if (event.members.length < event.minParticipants) {
+    throw new Error(
+      `Need at least ${event.minParticipants} participants before drawing (currently ${event.members.length}).`
+    );
+  }
+
+  const givers = shuffleCopy(event.members);
+  const blockedPairs = new Set(
+    (event.exclusions || []).map(
+      (rule) => `${rule.giverName.toLowerCase()}->${rule.receiverName.toLowerCase()}`
+    )
+  );
+  const usedReceivers = new Set();
+  const assignments = {};
+
+  function backtrack(pos) {
+    if (pos === givers.length) return true;
+    const giver = givers[pos];
+    const candidates = shuffleCopy(event.members);
+
+    for (const receiver of candidates) {
+      if (receiver.id === giver.id) continue;
+      if (usedReceivers.has(receiver.id)) continue;
+      const pairKey = `${giver.name.toLowerCase()}->${receiver.name.toLowerCase()}`;
+      if (blockedPairs.has(pairKey)) continue;
+
+      assignments[giver.id] = receiver.id;
+      usedReceivers.add(receiver.id);
+      if (backtrack(pos + 1)) return true;
+      delete assignments[giver.id];
+      usedReceivers.delete(receiver.id);
+    }
+    return false;
+  }
+
+  if (!backtrack(0)) {
+    throw new Error(
+      'No valid assignment satisfies all exclusion rules. Relax one exclusion and retry.'
+    );
+  }
+
+  store.events[idx] = {
+    ...event,
+    status: 'Draw Complete',
+    assignments,
+  };
+  saveStore(store);
+
+  return {
+    status: 'Draw Complete',
+    participantCount: event.members.length,
+    exclusionsEnforced: (event.exclusions || []).length,
+    organizerBlind: true,
+  };
 }
 
 export async function getWishlist(eventId, userId) {
@@ -331,20 +493,86 @@ export async function sendAnonymousQuestion(eventId, giverId, recipientId, text)
 }
 
 /**
- * Phase 1 Smart Recommendation Preview (Prepares exact JSON structure for Phase 5 Bedrock LLM).
+ * Returns masked incoming threads from the user's unknown Secret Santa.
+ * Never reveals the giver's name or user ID.
+ */
+export async function getIncomingSantaInbox(userId) {
+  const store = loadStore();
+  const inbox = [];
+
+  for (const evt of store.events) {
+    const threads = evt.anonymousThreads || {};
+    for (const [key, messages] of Object.entries(threads)) {
+      const [, recipientId] = key.split('->');
+      if (recipientId === userId && messages.length > 0) {
+        inbox.push({
+          eventId: evt.id,
+          eventName: evt.name,
+          threadKey: key,
+          messages,
+        });
+      }
+    }
+  }
+  return inbox;
+}
+
+export async function replyToAnonymousSanta(eventId, threadKey, recipientId, text) {
+  const store = loadStore();
+  const idx = store.events.findIndex((evt) => evt.id === eventId);
+  if (idx === -1) throw new Error('Event not found.');
+
+  const [, targetRecipient] = threadKey.split('->');
+  if (targetRecipient !== recipientId) {
+    throw new Error('Unauthorized anonymous reply.');
+  }
+
+  const existing = store.events[idx].anonymousThreads?.[threadKey] || [];
+  const replyMsg = {
+    id: `msg-${Date.now().toString(36)}`,
+    senderRole: 'recipient',
+    text: text.trim(),
+    createdAt: new Date().toISOString(),
+  };
+
+  store.events[idx].anonymousThreads = {
+    ...store.events[idx].anonymousThreads,
+    [threadKey]: [...existing, replyMsg],
+  };
+  saveStore(store);
+  return store.events[idx].anonymousThreads[threadKey];
+}
+
+/**
+ * AI Gift Intelligence + Sustainable Gift Mode Engine (Frontend Preview).
+ * Evaluates interests, wishlist items, favourite colour, snacks, categories, dislikes, and budget.
  */
 export async function getGiftRecommendations({
   recipientName,
   interests = [],
   wishlist = [],
   dislikes = [],
+  favouriteColour = '',
+  favouriteFood = '',
+  categories = [],
   budget = 1000,
   currency = 'INR',
   vibe = 'all',
+  sustainableMode = false,
 }) {
   const maxBudget = Math.max(200, Number(budget) || 1000);
   const blockedTerms = dislikes.map((d) => d.toLowerCase().trim()).filter(Boolean);
-  const interestText = [...interests, ...wishlist].join(' ').toLowerCase();
+  const allSignals = [
+    ...interests,
+    ...wishlist,
+    ...categories,
+    favouriteColour,
+    favouriteFood,
+  ]
+    .filter(Boolean)
+    .map((s) => s.trim());
+
+  const signalBlob = allSignals.join(' ').toLowerCase();
 
   const catalog = [
     {
@@ -353,8 +581,13 @@ export async function getGiftRecommendations({
       category: 'Tech & Gaming',
       vibe: 'techy',
       ratio: 0.55,
-      keywords: ['gaming', 'tech', 'technology', 'keyboard', 'mouse', 'desk'],
-      reason: `Elevates ${recipientName}'s desk and gaming setup while staying comfortably below budget.`,
+      sustainable: false,
+      ecoBadge: null,
+      keywords: ['gaming', 'tech', 'technology', 'keyboard', 'mouse', 'desk', 'black'],
+      buildReason: (matches) =>
+        `Tailored to ${recipientName}'s ${matches[0] || 'desk'} interest${
+          favouriteColour ? ` and pairs cleanly with their ${favouriteColour} aesthetic` : ''
+        }.`,
     },
     {
       id: 'rec-scifi-book',
@@ -362,8 +595,11 @@ export async function getGiftRecommendations({
       category: 'Books',
       vibe: 'thoughtful',
       ratio: 0.65,
-      keywords: ['book', 'books', 'sci-fi', 'science fiction', 'read', 'reads'],
-      reason: `Directly matches ${recipientName}'s reading interests with a lasting keepsake edition.`,
+      sustainable: true,
+      ecoBadge: 'Plastic-Free & Reusable',
+      keywords: ['book', 'books', 'sci-fi', 'science fiction', 'read', 'reads', 'novel'],
+      buildReason: () =>
+        `Directly honours ${recipientName}'s love of books with a plastic-free keepsake edition.`,
     },
     {
       id: 'rec-led-light',
@@ -371,73 +607,132 @@ export async function getGiftRecommendations({
       category: 'Tech & Desk',
       vibe: 'techy',
       ratio: 0.85,
-      keywords: ['gaming', 'technology', 'tech', 'cloud', 'desk', 'setup'],
-      reason: 'Reduces eye strain during late-night gaming or coding sessions.',
+      sustainable: false,
+      ecoBadge: null,
+      keywords: ['gaming', 'technology', 'tech', 'cloud', 'desk', 'setup', 'black'],
+      buildReason: () =>
+        `Practical daily upgrade for ${recipientName}'s gaming or workspace setup within the group cap.`,
     },
     {
-      id: 'rec-keycap-puller',
-      gift: 'Custom PBT Accent Keycap & Switch Kit',
+      id: 'rec-keycap-kit',
+      gift: 'Custom Matte Accent Keycap & Switch Puller Kit',
       category: 'Tech & Gaming',
       vibe: 'techy',
       ratio: 0.78,
-      keywords: ['keyboard', 'mechanical', 'gaming', 'technology'],
-      reason: 'A fun, personalised upgrade for mechanical keyboard enthusiasts without overspending.',
+      sustainable: false,
+      ecoBadge: null,
+      keywords: ['keyboard', 'mechanical', 'gaming', 'technology', 'black'],
+      buildReason: () =>
+        `Hits ${recipientName}'s specific wishlist request for mechanical keyboard gear while staying under budget.`,
     },
     {
-      id: 'rec-coffee-box',
-      gift: 'Single-Origin Winter Roast & Ceramic Tumbler',
-      category: 'Food & Cozy',
+      id: 'rec-eco-furoshiki-coffee',
+      gift: 'Furoshiki-Wrapped Local Roast Coffee & Bamboo Tumbler',
+      category: 'Sustainable Living',
       vibe: 'cozy',
       ratio: 0.72,
-      keywords: ['coffee', 'cold brew', 'espresso', 'baking', 'food', 'cozy'],
-      reason: 'Pairs winter warmth with daily utility for coffee lovers.',
+      sustainable: true,
+      ecoBadge: 'Zero-Waste • Locally Sourced',
+      keywords: ['coffee', 'cold brew', 'espresso', 'food', 'cozy', 'tumbler', 'plant'],
+      buildReason: () =>
+        `Replaces disposable cups with a reusable tumbler, paired with locally roasted beans in reusable furoshiki cloth.`,
     },
     {
-      id: 'rec-watercolor-set',
-      gift: 'Pocket Botanical Watercolor & Brush Pen Set',
-      category: 'Art & Craft',
+      id: 'rec-eco-ceramic-planter',
+      gift: 'Handcrafted Terracotta Desk Planter & Hardy Succulent',
+      category: 'Art & Botanicals',
       vibe: 'thoughtful',
-      ratio: 0.68,
-      keywords: ['art', 'watercolor', 'botanical', 'craft', 'plant'],
-      reason: 'Compact creative kit tailored for weekend sketching and botanical art.',
+      ratio: 0.62,
+      sustainable: true,
+      ecoBadge: 'Handmade • Locally Sourced',
+      keywords: ['botanical', 'plant', 'succulent', 'terracotta', 'sage', 'art', 'desk', 'home'],
+      buildReason: () =>
+        `Made by local ceramic artisans—brings calm greenery to ${recipientName}'s desk with zero plastic packaging.`,
+    },
+    {
+      id: 'rec-eco-stone-notebook',
+      gift: 'Recycled Paper Dot-Grid Journal & Refillable Metal Pen',
+      category: 'Stationery & Desk',
+      vibe: 'budget',
+      ratio: 0.58,
+      sustainable: true,
+      ecoBadge: 'Refillable • Recycled',
+      keywords: ['stationery', 'book', 'books', 'technology', 'cloud', 'black', 'green'],
+      buildReason: () =>
+        `Sleek, refillable everyday carry suited for notes, sketches, or reading logs without disposable waste.`,
+    },
+    {
+      id: 'rec-eco-digital-voucher',
+      gift: 'Zero-Packaging Indie E-Book / Game Gift Pass',
+      category: 'Digital & Zero-Waste',
+      vibe: 'techy',
+      ratio: 0.7,
+      sustainable: true,
+      ecoBadge: 'Zero-Packaging • Zero-Shipping',
+      keywords: ['gaming', 'book', 'books', 'sci-fi', 'podcast', 'tech', 'technology'],
+      buildReason: () =>
+        `Zero carbon footprint and instant delivery—lets ${recipientName} pick an exact title from their favourite genre.`,
+    },
+    {
+      id: 'rec-eco-beeswax-treats',
+      gift: 'Artisanal Dark Chocolate & Handmade Beeswax Desk Candle',
+      category: 'Festive Treats',
+      vibe: 'cozy',
+      ratio: 0.52,
+      sustainable: true,
+      ecoBadge: 'Handmade • Small-Batch',
+      keywords: ['chocolate', 'matcha', 'cookie', 'caramel', 'cozy', 'candle', 'food'],
+      buildReason: () =>
+        `Combines ${recipientName}'s snack preferences with a clean-burning handmade candle in a reusable glass jar.`,
     },
     {
       id: 'rec-travel-cubes',
-      gift: 'Compression Travel Organizer & Cable Pouch',
+      gift: 'Recycled-Fabric Compression Travel & Cable Pouch',
       category: 'Travel & Lifestyle',
       vibe: 'budget',
-      ratio: 0.62,
-      keywords: ['travel', 'fitness', 'podcast', 'lifestyle'],
-      reason: 'Practical everyday organizer that keeps cables and essentials tidy.',
-    },
-    {
-      id: 'rec-candle-snack',
-      gift: 'Artisanal Dark Chocolate & Winter Tin Gift Box',
-      category: 'Festive Treats',
-      vibe: 'cozy',
-      ratio: 0.48,
-      keywords: ['chocolate', 'snack', 'cozy', 'cookie', 'matcha'],
-      reason: 'A classic crowd-pleasing festive treat well within the group limit.',
+      ratio: 0.64,
+      sustainable: true,
+      ecoBadge: 'Upcycled • Reusable',
+      keywords: ['travel', 'fitness', 'podcast', 'lifestyle', 'cable', 'charger', 'blue'],
+      buildReason: () =>
+        `Durable, upcycled organizer built to last years of travel and daily commutes.`,
     },
   ];
 
-  const scored = catalog
+  const filtered = catalog
     .filter((item) => {
-      const text = `${item.gift} ${item.category}`.toLowerCase();
+      const text = `${item.gift} ${item.category} ${item.ecoBadge || ''}`.toLowerCase();
       return !blockedTerms.some((term) => text.includes(term));
     })
+    .filter((item) => (!sustainableMode ? true : item.sustainable))
     .filter((item) => vibe === 'all' || item.vibe === vibe)
     .map((item) => {
-      const matchCount = item.keywords.reduce(
-        (acc, kw) => (interestText.includes(kw) ? acc + 1 : acc),
+      const matchedSignals = [];
+      for (const signal of allSignals) {
+        const lowerSig = signal.toLowerCase();
+        if (
+          item.keywords.some((kw) => lowerSig.includes(kw) || kw.includes(lowerSig))
+        ) {
+          matchedSignals.push(signal);
+        }
+      }
+      const uniqueMatches = [...new Set(matchedSignals)];
+      const keywordHits = item.keywords.reduce(
+        (acc, kw) => (signalBlob.includes(kw) ? acc + 1 : acc),
         0
       );
-      const estimated_budget = Math.min(maxBudget, Math.round((maxBudget * item.ratio) / 50) * 50);
+      const estimated_budget = Math.min(
+        maxBudget,
+        Math.max(150, Math.round((maxBudget * item.ratio) / 50) * 50)
+      );
+
       return {
         ...item,
+        matchedSignals: uniqueMatches.slice(0, 3),
         estimated_budget,
         currency,
-        score: matchCount,
+        reason: item.buildReason(uniqueMatches),
+        score: keywordHits + (sustainableMode && item.sustainable ? 1 : 0),
       };
     })
     .sort((a, b) => b.score - a.score || a.estimated_budget - b.estimated_budget);
@@ -446,7 +741,8 @@ export async function getGiftRecommendations({
     recipient: recipientName,
     currency,
     maxBudget,
+    sustainableMode,
     excludedTerms: dislikes,
-    recommendations: scored.slice(0, 5),
+    recommendations: filtered.slice(0, 6),
   };
 }

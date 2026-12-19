@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Gift,
   Heart,
+  Leaf,
   MessageSquareMore,
   Send,
   Sparkles,
@@ -19,6 +20,12 @@ import {
   sendAnonymousQuestion,
   updateGiftStatus,
 } from '../services/api';
+
+const QUICK_PROMPTS = [
+  'Do you prefer handmade gifts or something useful?',
+  'What is your preferred T-shirt or hoodie size?',
+  'Any colours, scents, or materials you want to avoid?',
+];
 
 export default function Reveal({ user }) {
   const [searchParams] = useSearchParams();
@@ -108,9 +115,9 @@ export default function Reveal({ user }) {
           <h1>Private Assignment Reveal</h1>
           <p className="mb-2">Sign in to privately unwrap your assigned Secret Santa recipient.</p>
           <div className="flex-wrap" style={{ justifyContent: 'center' }}>
-            <Link to="/login" className="btn btn-primary">Login / Sign Up</Link>
+            <Link to="/login" className="btn btn-primary">Sign In / Create Account</Link>
             <button type="button" className="btn btn-gold" onClick={() => demoSignIn('user-joshna')}>
-              Demo as Joshna
+              Try Instant Guest Access
             </button>
           </div>
         </div>
@@ -128,7 +135,7 @@ export default function Reveal({ user }) {
 
         {events.length > 0 && (
           <div className="field" style={{ minWidth: '250px' }}>
-            <label htmlFor="reveal-event-select" className="field-label">Event</label>
+            <label htmlFor="reveal-event-select" className="field-label">Select Group</label>
             <select
               id="reveal-event-select"
               className="select"
@@ -147,15 +154,26 @@ export default function Reveal({ user }) {
 
       {!assignment || !assignment.drawn ? (
         <div className="card card-highlight">
-          <h2 style={{ fontSize: '1.35rem' }}>Draw Not Completed Yet</h2>
-          <p>
-            This event is currently in <strong>{assignment?.event?.status || 'Registration Open'}</strong>.
-            The constraint-based matching engine will be connected in Phase 2 &amp; Phase 3!
-          </p>
-          <p style={{ fontSize: '0.9rem' }}>
-            Tip: Switch the Event dropdown above to <strong>Christmas Secret Santa 2026</strong> to preview
-            the complete reveal &amp; wishlist experience.
-          </p>
+          {assignment?.event?.status === 'Draw Complete' ? (
+            <>
+              <h2 style={{ fontSize: '1.35rem' }}>Host-Only Event</h2>
+              <p>
+                You organised <strong>{assignment.event.name}</strong> without participating in the draw,
+                so you do not have an assigned recipient—and all guest pairings remain privately sealed.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 style={{ fontSize: '1.35rem' }}>Names Haven&apos;t Been Drawn Yet</h2>
+              <p>
+                This group is currently collecting participants and wishlists. Once your organiser runs the draw
+                from the <Link to="/dashboard">Dashboard</Link>, your sealed envelope will appear right here.
+              </p>
+            </>
+          )}
+          <Link to="/dashboard" className="btn btn-secondary btn-sm">
+            Back to Dashboard
+          </Link>
         </div>
       ) : (
         <div className="form-stack">
@@ -173,20 +191,32 @@ export default function Reveal({ user }) {
             <section className="card" aria-labelledby="recipient-wishlist-heading">
               <div className="card-header">
                 <div>
-                  <span className="badge badge-emerald mb-1">
-                    <Heart size={13} aria-hidden="true" />
-                    <span>Recipient Wishlist</span>
-                  </span>
+                  <div className="flex-wrap mb-1" style={{ gap: '0.4rem' }}>
+                    <span className="badge badge-emerald">
+                      <Heart size={13} aria-hidden="true" />
+                      <span>Recipient Wishlist</span>
+                    </span>
+                    {assignment.recipientWishlist?.preferEco && (
+                      <span className="badge badge-gold">
+                        <Leaf size={13} aria-hidden="true" />
+                        <span>Prefers Sustainable Gifts</span>
+                      </span>
+                    )}
+                  </div>
                   <h2 id="recipient-wishlist-heading" style={{ fontSize: '1.4rem', marginBottom: 0 }}>
                     What {assignment.recipient.name} Loves
                   </h2>
                 </div>
                 <Link
-                  to={`/recommendations?eventId=${encodeURIComponent(assignment.event.id)}`}
+                  to={`/recommendations?eventId=${encodeURIComponent(assignment.event.id)}${
+                    assignment.recipientWishlist?.preferEco || assignment.event.sustainableDefault
+                      ? '&eco=true'
+                      : ''
+                  }`}
                   className="btn btn-gold btn-sm"
                 >
                   <Sparkles size={15} aria-hidden="true" />
-                  <span>AI Gift Ideas</span>
+                  <span>Find Gift Ideas</span>
                 </Link>
               </div>
 
@@ -223,6 +253,20 @@ export default function Reveal({ user }) {
                       ))}
                     </ul>
                   </div>
+
+                  {(assignment.recipientWishlist.ecoTags || []).length > 0 && (
+                    <div>
+                      <strong style={{ display: 'block', marginBottom: '0.35rem' }}>Sustainable Preferences</strong>
+                      <div className="chip-row">
+                        {assignment.recipientWishlist.ecoTags.map((tag) => (
+                          <span key={tag} className="badge badge-emerald">
+                            <Leaf size={12} aria-hidden="true" />
+                            <span>{tag}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {(assignment.recipientWishlist.dislikes || []).length > 0 && (
                     <div className="status-banner error">
@@ -267,7 +311,7 @@ export default function Reveal({ user }) {
       >
         <div className="flex-between mb-2">
           <div className="flex-wrap" style={{ gap: '0.5rem' }}>
-            <MessageSquareMore size={20} color="#fbbf24" aria-hidden="true" />
+            <MessageSquareMore size={20} color="#e11d48" aria-hidden="true" />
             <h2 id="ask-modal-title" style={{ fontSize: '1.25rem', margin: 0 }}>
               Anonymous Ask Your Santa
             </h2>
@@ -283,50 +327,36 @@ export default function Reveal({ user }) {
         </div>
 
         <p style={{ fontSize: '0.88rem' }}>
-          Send a masked question to <strong>{assignment?.recipient?.name}</strong> (e.g., shirt size or
-          preferred colour) without revealing your name.
+          Ask <strong>{assignment?.recipient?.name}</strong> anything without revealing your identity.
+          They can view &amp; reply from their Dashboard.
         </p>
 
-        <div
-          style={{
-            maxHeight: '240px',
-            overflowY: 'auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.6rem',
-            padding: '0.75rem',
-            borderRadius: 'var(--radius-md)',
-            background: 'rgba(0, 0, 0, 0.25)',
-            marginBottom: '1rem',
-          }}
-        >
+        <div className="chip-row mb-2" aria-label="Quick anonymous question suggestions">
+          {QUICK_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              className="chip chip-btn"
+              style={{ fontSize: '0.76rem' }}
+              onClick={() => setQuestionText(prompt)}
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+
+        <div className="chat-surface mb-2">
           {messages.length === 0 ? (
             <p style={{ fontSize: '0.85rem', margin: 0 }}>No anonymous messages yet.</p>
           ) : (
             messages.map((msg) => (
               <div
                 key={msg.id}
-                style={{
-                  alignSelf: msg.senderRole === 'santa' ? 'flex-end' : 'flex-start',
-                  maxWidth: '85%',
-                  padding: '0.6rem 0.85rem',
-                  borderRadius: '12px',
-                  background:
-                    msg.senderRole === 'santa'
-                      ? 'rgba(214, 52, 71, 0.28)'
-                      : 'rgba(255, 255, 255, 0.1)',
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
-                  fontSize: '0.88rem',
-                }}
+                className={`chat-bubble ${
+                  msg.senderRole === 'santa' ? 'chat-bubble-santa' : 'chat-bubble-recipient'
+                }`}
               >
-                <span
-                  style={{
-                    display: 'block',
-                    fontSize: '0.7rem',
-                    color: 'var(--gold-300)',
-                    marginBottom: '0.15rem',
-                  }}
-                >
+                <span className="chat-bubble-sender">
                   {msg.senderRole === 'santa' ? 'You (Anonymous Santa)' : assignment?.recipient?.name}
                 </span>
                 {msg.text}
@@ -345,7 +375,7 @@ export default function Reveal({ user }) {
             className="input"
             style={{ flex: 1 }}
             required
-            placeholder="e.g., What T-shirt size do you wear?"
+            placeholder="e.g., Do you prefer handmade gifts or something useful?"
             value={questionText}
             onChange={(e) => setQuestionText(e.target.value)}
           />

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, KeyRound, MailCheck, ShieldCheck, UserCheck } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, MailCheck, ShieldCheck } from 'lucide-react';
 import {
   demoSignIn,
   getDemoProfiles,
@@ -32,7 +32,7 @@ export default function Login() {
       const res = await signIn({ email, password });
       if (res.requiresVerification) {
         setMode('verify');
-        setInfo('Please enter the 6-digit verification code sent to your email (demo hint: 123456).');
+        setInfo('Enter the 6-digit verification code sent to your email (Demo code: 123456).');
       } else {
         navigate('/dashboard');
       }
@@ -52,7 +52,7 @@ export default function Login() {
       const res = await signUp({ name, email, password });
       setMode('verify');
       setInfo(
-        `Account created for ${res.user.email}. Enter verification code (Phase 1 demo code: ${res.verificationCodeHint}).`
+        `Welcome, ${res.user.name}! Enter your verification code to activate your account (Demo code: ${res.verificationCodeHint}).`
       );
     } catch (err) {
       setError(err.message);
@@ -86,12 +86,12 @@ export default function Login() {
       <div className="page-head">
         <div>
           <h1>
-            {mode === 'login' && 'Welcome Back, Santa'}
+            {mode === 'login' && 'Welcome Back'}
             {mode === 'signup' && 'Create Your Account'}
             {mode === 'verify' && 'Verify Your Email'}
           </h1>
           <p>
-            Phase 1 local authentication preview — structured for Amazon Cognito User Pools in Phase 3.
+            Sign in to create groups, manage your wishlist, and unwrap your private Secret Santa match.
           </p>
         </div>
       </div>
@@ -108,7 +108,7 @@ export default function Login() {
               setError('');
             }}
           >
-            Login
+            Sign In
           </button>
           <button
             type="button"
@@ -120,7 +120,7 @@ export default function Login() {
               setError('');
             }}
           >
-            Sign Up
+            Create Account
           </button>
         </div>
 
@@ -156,7 +156,7 @@ export default function Login() {
                 autocapitalize="none"
                 spellCheck="false"
                 aria-describedby="login-email-hint"
-                placeholder="joshna@example.com"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -225,7 +225,7 @@ export default function Login() {
                 Email <span className="required-star" aria-hidden="true">*</span>
               </label>
               <span id="signup-email-hint" className="field-hint">
-                Used for event invites and Cognito email verification.
+                Used for group invitations and keeping your assignment private.
               </span>
               <input
                 id="signup-email"
@@ -262,7 +262,7 @@ export default function Login() {
                   minLength={8}
                   autocomplete="new-password"
                   aria-describedby="signup-pw-hint"
-                  placeholder="Create a strong password"
+                  placeholder="Create a password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -293,7 +293,7 @@ export default function Login() {
                 Email Verification Code <span className="required-star" aria-hidden="true">*</span>
               </label>
               <span id="verify-hint" className="field-hint">
-                Enter the 6-digit code sent to {email || 'your email'} (Demo: 123456).
+                Enter the 6-digit code sent to {email || 'your email'} (Demo code: 123456).
               </span>
               <input
                 id="verify-code"
@@ -314,7 +314,7 @@ export default function Login() {
             <div className="flex-wrap">
               <button type="submit" className="btn btn-gold" disabled={busy}>
                 <MailCheck size={17} aria-hidden="true" />
-                <span>Verify & Continue</span>
+                <span>Verify &amp; Continue</span>
               </button>
               <button
                 type="button"
@@ -330,11 +330,11 @@ export default function Login() {
 
       <section className="card card-highlight" aria-labelledby="demo-accounts-heading">
         <h2 id="demo-accounts-heading" style={{ fontSize: '1.25rem', marginBottom: '0.35rem' }}>
-          Instant Phase 1 Demo Login
+          Try Instant Guest Access
         </h2>
         <p style={{ fontSize: '0.9rem', marginBottom: '1rem' }}>
-          Jump straight in as one of the four pre-seeded friends to explore wishlists, private reveals,
-          and AI gift ideas without typing a password.
+          Want to explore right away? Pick a sample participant to test wishlists, private reveals,
+          anonymous Santa questions, and gift ideas.
         </p>
 
         <div className="flex-wrap">
@@ -345,7 +345,9 @@ export default function Login() {
               className="btn btn-secondary btn-sm"
               onClick={() => handleDemoUser(profile.id)}
             >
-              <UserCheck size={15} aria-hidden="true" />
+              <span className="avatar-dot" aria-hidden="true">
+                {profile.name.charAt(0).toUpperCase()}
+              </span>
               <span>Continue as {profile.name}</span>
             </button>
           ))}

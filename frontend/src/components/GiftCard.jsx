@@ -1,4 +1,4 @@
-import { Bookmark, Check, ShieldCheck, Sparkles } from 'lucide-react';
+import { Bookmark, Check, Leaf, ShieldCheck, Sparkles } from 'lucide-react';
 import { formatCurrency } from '../services/api';
 
 export default function GiftCard({
@@ -7,12 +7,14 @@ export default function GiftCard({
   currency = 'INR',
   category,
   reason,
+  ecoBadge = null,
+  matchedSignals = [],
   saved = false,
   onToggleSave,
 }) {
   return (
     <article className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-      <div className="flex-between" style={{ alignItems: 'flex-start' }}>
+      <div className="flex-between" style={{ alignItems: 'flex-start', gap: '0.5rem' }}>
         <span className="badge badge-gold">
           <Sparkles size={13} aria-hidden="true" />
           <span>{category}</span>
@@ -23,10 +25,33 @@ export default function GiftCard({
         </span>
       </div>
 
+      {ecoBadge && (
+        <div>
+          <span className="badge badge-emerald">
+            <Leaf size={13} aria-hidden="true" />
+            <span>{ecoBadge}</span>
+          </span>
+        </div>
+      )}
+
       <div>
-        <h3 style={{ fontSize: '1.2rem', marginBottom: '0.4rem' }}>{gift}</h3>
+        <h3 style={{ fontSize: '1.18rem', marginBottom: '0.4rem' }}>{gift}</h3>
         <p style={{ fontSize: '0.92rem', marginBottom: 0 }}>{reason}</p>
       </div>
+
+      {matchedSignals.length > 0 && (
+        <div className="chip-row" aria-label="Matched recipient signals">
+          {matchedSignals.map((signal) => (
+            <span
+              key={signal}
+              className="chip"
+              style={{ fontSize: '0.75rem', padding: '0.24rem 0.6rem' }}
+            >
+              Matches: {signal}
+            </span>
+          ))}
+        </div>
+      )}
 
       <div
         className="flex-between"

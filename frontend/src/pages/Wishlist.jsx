@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, HeartHandshake, Plus, Save, X } from 'lucide-react';
+import { CheckCircle2, Leaf, Plus, Save, X } from 'lucide-react';
 import { demoSignIn } from '../services/auth';
 import { getWishlist, listMyEvents, saveWishlist } from '../services/api';
 
@@ -12,6 +12,13 @@ const PRESET_CATEGORIES = [
   'Art & Craft',
   'Travel & Lifestyle',
   'Fashion & Accessories',
+];
+
+const ECO_TAGS = [
+  'Handmade / DIY',
+  'Zero-Waste & Reusable',
+  'Locally Sourced',
+  'Digital / Zero Packaging',
 ];
 
 export default function Wishlist({ user }) {
@@ -28,13 +35,16 @@ export default function Wishlist({ user }) {
   const [categories, setCategories] = useState([]);
   const [budgetPreference, setBudgetPreference] = useState('');
   const [wishlistUrl, setWishlistUrl] = useState('');
+  const [preferEco, setPreferEco] = useState(false);
+  const [ecoTags, setEcoTags] = useState([]);
   const [savedNotice, setSavedNotice] = useState('');
 
   useEffect(() => {
     let active = true;
     async function load() {
       if (!user) return;
-      const myEvents = await listMyEvents(user.id);
+      const allEvents = await listMyEvents(user.id);
+      const myEvents = allEvents.filter((evt) => evt.members.some((m) => m.id === user.id));
       if (!active) return;
       setEvents(myEvents);
       if (myEvents.length > 0) {
@@ -65,6 +75,8 @@ export default function Wishlist({ user }) {
         setCategories(existing.categories || []);
         setBudgetPreference(existing.budgetPreference || '');
         setWishlistUrl(existing.wishlistUrl || '');
+        setPreferEco(Boolean(existing.preferEco));
+        setEcoTags(existing.ecoTags || []);
       } else {
         setInterests([]);
         setFavouriteColour('');
@@ -74,6 +86,8 @@ export default function Wishlist({ user }) {
         setCategories([]);
         setBudgetPreference('');
         setWishlistUrl('');
+        setPreferEco(false);
+        setEcoTags([]);
       }
       setSavedNotice('');
     }
@@ -96,6 +110,12 @@ export default function Wishlist({ user }) {
     );
   };
 
+  const toggleEcoTag = (tag) => {
+    setEcoTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+    );
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!user || !selectedEventId) return;
@@ -114,10 +134,12 @@ export default function Wishlist({ user }) {
       categories,
       budgetPreference: budgetPreference.trim(),
       wishlistUrl: wishlistUrl.trim(),
+      preferEco,
+      ecoTags: preferEco ? ecoTags : [],
     };
 
     await saveWishlist(selectedEventId, user.id, payload);
-    setSavedNotice('Your wishlist & preferences are saved for your Secret Santa!');
+    setSavedNotice('Your wishlist & sustainable preferences are saved for your Secret Santa!');
   };
 
   if (!user) {
@@ -304,6 +326,49 @@ export default function Wishlist({ user }) {
                 );
               })}
             </div>
+          </fieldset>
+
+          <fieldset className="fieldset-box">
+            <legend>
+              <Leaf size={14} style={{ verticalAlign: 'middle', marginRight: '0.35rem' }} aria-hidden="true" />
+              Sustainable Gift Mode Preference
+            </legend>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', marginBottom: preferEco ? '0.9rem' : 0 }}>
+              <input
+                id="prefer-eco"
+                type="checkbox"
+                checked={preferEco}
+                onChange={(e) => setPreferEco(e.target.checked)}
+                style={{ width: '20px', height: '20px', accentColor: 'var(--emerald-500)', marginTop: '0.15rem' }}
+              />
+              <label htmlFor="prefer-eco" style={{ cursor: 'pointer' }}>
+                <strong style={{ display: 'block', color: 'var(--text-snow)' }}>
+                  I love sustainable, handmade, or low-waste gifts
+                </strong>
+                <span className="field-hint">
+                  Signals your Secret Santa and enables Sustainable Gift Mode suggestions automatically.
+                </span>
+              </label>
+            </div>
+
+            {preferEco && (
+              <div className="chip-row">
+                {ECO_TAGS.map((tag) => {
+                  const active = ecoTags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      className="chip chip-btn"
+                      aria-pressed={active}
+                      onClick={() => toggleEcoTag(tag)}
+                    >
+                      {tag}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </fieldset>
 
           <div className="grid-2">
