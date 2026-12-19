@@ -4,6 +4,13 @@
  * and Privacy-First Blind Assignment previews in localStorage.
  */
 
+import {
+  isAwsBackendConfigured,
+  runAwsMutation,
+  runAwsQuery,
+} from './awsBackend.js';
+import { containsDislikedTerm } from '../../shared/giftFilters.js';
+
 const DATA_STORAGE_KEY = 'sss_events_store_v1';
 
 const CURRENCY_SYMBOLS = {
@@ -51,9 +58,9 @@ function createInitialStore() {
         ],
         assignments: {
           'user-joshna': 'user-rahul',
-          'user-rahul': 'user-priya',
-          'user-priya': 'user-ananya',
-          'user-ananya': 'user-joshna',
+          'user-rahul': 'user-ananya',
+          'user-ananya': 'user-priya',
+          'user-priya': 'user-joshna',
         },
         giftStatuses: {
           'user-joshna': 'Searching',
@@ -214,6 +221,7 @@ function saveStore(store) {
 }
 
 export async function listMyEvents(userId) {
+  if (isAwsBackendConfigured()) return runAwsQuery('listMyEvents');
   const store = loadStore();
   if (!userId) return [];
   return store.events.filter(
@@ -222,17 +230,25 @@ export async function listMyEvents(userId) {
 }
 
 export async function getEventById(eventId) {
+  if (isAwsBackendConfigured()) return runAwsQuery('getEventById', { eventId });
   const store = loadStore();
   return store.events.find((evt) => evt.id === eventId) || null;
 }
 
 export async function getEventByCode(joinCode) {
+  if (isAwsBackendConfigured()) return runAwsQuery('getEventByCode', { joinCode });
   const normalized = joinCode.trim().toUpperCase();
   const store = loadStore();
   return store.events.find((evt) => evt.joinCode.toUpperCase() === normalized) || null;
 }
 
 export async function createEvent(payload, organizer) {
+  if (isAwsBackendConfigured()) {
+    return runAwsMutation('createEvent', {
+      ...payload,
+      organizerName: organizer.name,
+    });
+  }
   const store = loadStore();
   const normalizedCode = payload.joinCode.trim().toUpperCase();
   if (store.events.some((evt) => evt.joinCode.toUpperCase() === normalizedCode)) {
@@ -278,7 +294,10 @@ export async function createEvent(payload, organizer) {
   return newEvent;
 }
 
-export async function joinEvent(joinCode, user) {
+export async function joinEvent(joinCode, user, participantId = '') {
+  if (isAwsBackendConfigured()) {
+    return runAwsMutation('joinEvent', { joinCode, participantId });
+  }
   const store = loadStore();
   const normalized = joinCode.trim().toUpperCase();
   const idx = store.events.findIndex((evt) => evt.joinCode.toUpperCase() === normalized);
@@ -295,8 +314,16 @@ export async function joinEvent(joinCode, user) {
     return event;
   }
 
+  if (event.organizerId === user.id) return event;
+
   if (!event.members.some((m) => m.id === user.id)) {
-    event.members.push({ id: user.id, name: user.name, email: user.email });
+    const invited = event.members.find((member) => member.id === participantId);
+    if (invited) {
+      invited.id = user.id;
+      invited.email = user.email;
+    } else {
+      event.members.push({ id: user.id, name: user.name, email: user.email });
+    }
     store.events[idx] = event;
     saveStore(store);
   }
@@ -308,6 +335,9 @@ export async function joinEvent(joinCode, user) {
  * and test the privacy-first blind draw immediately.
  */
 export async function addDemoParticipant(eventId, participant) {
+  if (isAwsBackendConfigured()) {
+    throw new Error('Sample participants are available only in local demo mode.');
+  }
   const store = loadStore();
   const idx = store.events.findIndex((evt) => evt.id === eventId);
   if (idx === -1) throw new Error('Event not found.');
@@ -338,6 +368,7 @@ function shuffleCopy(list) {
  * audit metadata — never returning the full pairing map to the organiser UI.
  */
 export async function runBlindPreviewDraw(eventId, requesterId) {
+  if (isAwsBackendConfigured()) return runAwsMutation('runBlindPreviewDraw', { eventId });
   const store = loadStore();
   const idx = store.events.findIndex((evt) => evt.id === eventId);
   if (idx === -1) throw new Error('Event not found.');
@@ -406,12 +437,16 @@ export async function runBlindPreviewDraw(eventId, requesterId) {
 }
 
 export async function getWishlist(eventId, userId) {
+  if (isAwsBackendConfigured()) return runAwsQuery('getWishlist', { eventId });
   const event = await getEventById(eventId);
   if (!event) return null;
   return event.wishlists?.[userId] || null;
 }
 
 export async function saveWishlist(eventId, userId, wishlistData) {
+  if (isAwsBackendConfigured()) {
+    return runAwsMutation('saveWishlist', { eventId, wishlistData });
+  }
   const store = loadStore();
   const idx = store.events.findIndex((evt) => evt.id === eventId);
   if (idx === -1) throw new Error('Event not found.');
@@ -425,6 +460,7 @@ export async function saveWishlist(eventId, userId, wishlistData) {
 }
 
 export async function getMyAssignment(eventId, userId) {
+  if (isAwsBackendConfigured()) return runAwsQuery('getMyAssignment', { eventId });
   const event = await getEventById(eventId);
   if (!event) return null;
   const recipientId = event.assignments?.[userId];
@@ -451,6 +487,9 @@ export async function getMyAssignment(eventId, userId) {
 }
 
 export async function updateGiftStatus(eventId, userId, status) {
+  if (isAwsBackendConfigured()) {
+    return runAwsMutation('updateGiftStatus', { eventId, status });
+  }
   const store = loadStore();
   const idx = store.events.findIndex((evt) => evt.id === eventId);
   if (idx === -1) throw new Error('Event not found.');
@@ -464,6 +503,9 @@ export async function updateGiftStatus(eventId, userId, status) {
 }
 
 export async function getAnonymousThread(eventId, giverId, recipientId) {
+  if (isAwsBackendConfigured()) {
+    return runAwsQuery('getAnonymousThread', { eventId, recipientId });
+  }
   const event = await getEventById(eventId);
   if (!event) return [];
   const key = `${giverId}->${recipientId}`;
@@ -471,6 +513,9 @@ export async function getAnonymousThread(eventId, giverId, recipientId) {
 }
 
 export async function sendAnonymousQuestion(eventId, giverId, recipientId, text) {
+  if (isAwsBackendConfigured()) {
+    return runAwsMutation('sendAnonymousQuestion', { eventId, recipientId, text });
+  }
   const store = loadStore();
   const idx = store.events.findIndex((evt) => evt.id === eventId);
   if (idx === -1) throw new Error('Event not found.');
@@ -497,6 +542,7 @@ export async function sendAnonymousQuestion(eventId, giverId, recipientId, text)
  * Never reveals the giver's name or user ID.
  */
 export async function getIncomingSantaInbox(userId) {
+  if (isAwsBackendConfigured()) return runAwsQuery('getIncomingSantaInbox');
   const store = loadStore();
   const inbox = [];
 
@@ -518,6 +564,9 @@ export async function getIncomingSantaInbox(userId) {
 }
 
 export async function replyToAnonymousSanta(eventId, threadKey, recipientId, text) {
+  if (isAwsBackendConfigured()) {
+    return runAwsMutation('replyToAnonymousSanta', { eventId, threadKey, text });
+  }
   const store = loadStore();
   const idx = store.events.findIndex((evt) => evt.id === eventId);
   if (idx === -1) throw new Error('Event not found.');
@@ -543,11 +592,37 @@ export async function replyToAnonymousSanta(eventId, threadKey, recipientId, tex
   return store.events[idx].anonymousThreads[threadKey];
 }
 
+export async function removeParticipant(eventId, participantId, resetDraw = false) {
+  if (isAwsBackendConfigured()) {
+    return runAwsMutation('removeParticipant', { eventId, participantId, resetDraw });
+  }
+  const store = loadStore();
+  const idx = store.events.findIndex((evt) => evt.id === eventId);
+  if (idx === -1) throw new Error('Event not found.');
+  const evt = store.events[idx];
+  const target = evt.members.find((m) => m.id === participantId);
+  if (!target) throw new Error('Participant not found.');
+  store.events[idx] = {
+    ...evt,
+    status: 'Registration Open',
+    members: evt.members.filter((m) => m.id !== participantId),
+    exclusions: (evt.exclusions || []).filter(
+      (rule) =>
+        rule.giverName.toLowerCase() !== target.name.toLowerCase() &&
+        rule.receiverName.toLowerCase() !== target.name.toLowerCase()
+    ),
+    assignments: {},
+  };
+  saveStore(store);
+  return store.events[idx];
+}
+
 /**
- * AI Gift Intelligence + Sustainable Gift Mode Engine (Frontend Preview).
- * Evaluates interests, wishlist items, favourite colour, snacks, categories, dislikes, and budget.
+ * AI Gift Intelligence + Sustainable Gift Mode Engine.
+ * Uses the AWS Lambda backend when connected to an event, with a local fallback for custom searches.
  */
 export async function getGiftRecommendations({
+  eventId = '',
   recipientName,
   interests = [],
   wishlist = [],
@@ -560,8 +635,15 @@ export async function getGiftRecommendations({
   vibe = 'all',
   sustainableMode = false,
 }) {
+  if (isAwsBackendConfigured() && eventId) {
+    return runAwsQuery('recommendGifts', {
+      eventId,
+      budget,
+      vibe,
+      sustainableMode,
+    });
+  }
   const maxBudget = Math.max(200, Number(budget) || 1000);
-  const blockedTerms = dislikes.map((d) => d.toLowerCase().trim()).filter(Boolean);
   const allSignals = [
     ...interests,
     ...wishlist,
@@ -574,10 +656,53 @@ export async function getGiftRecommendations({
 
   const signalBlob = allSignals.join(' ').toLowerCase();
 
+  const buildRetailers = (giftTitle, searchTerm, sustainable) => {
+    const queryText = encodeURIComponent(searchTerm || giftTitle);
+    const upperCurrency = String(currency || 'INR').toUpperCase();
+    const amazonHost =
+      upperCurrency === 'USD'
+        ? 'https://www.amazon.com'
+        : upperCurrency === 'GBP'
+          ? 'https://www.amazon.co.uk'
+          : upperCurrency === 'EUR'
+            ? 'https://www.amazon.de'
+            : 'https://www.amazon.in';
+    const amazonLabel = upperCurrency === 'INR' ? 'Buy on Amazon.in' : 'Buy on Amazon';
+    const list = [
+      {
+        name: amazonLabel,
+        shortName: 'Amazon',
+        url: `${amazonHost}/s?k=${queryText}`,
+      },
+    ];
+    if (upperCurrency === 'INR') {
+      list.push({
+        name: 'Buy on Flipkart',
+        shortName: 'Flipkart',
+        url: `https://www.flipkart.com/search?q=${queryText}`,
+      });
+    } else {
+      list.push({
+        name: 'Google Shopping',
+        shortName: 'Shop',
+        url: `https://www.google.com/search?tbm=shop&q=${queryText}`,
+      });
+    }
+    if (sustainable) {
+      list.push({
+        name: 'Explore on Etsy',
+        shortName: 'Etsy',
+        url: `https://www.etsy.com/search?q=${queryText}`,
+      });
+    }
+    return list;
+  };
+
   const catalog = [
     {
       id: 'rec-desk-pad',
       gift: 'Extended Matte Desk & Gaming Mat',
+      searchQuery: 'extended matte black desk gaming mouse pad',
       category: 'Tech & Gaming',
       vibe: 'techy',
       ratio: 0.55,
@@ -592,6 +717,7 @@ export async function getGiftRecommendations({
     {
       id: 'rec-scifi-book',
       gift: 'Collector Hardcover Sci-Fi Novel',
+      searchQuery: 'science fiction hardcover bestseller novel book',
       category: 'Books',
       vibe: 'thoughtful',
       ratio: 0.65,
@@ -604,6 +730,7 @@ export async function getGiftRecommendations({
     {
       id: 'rec-led-light',
       gift: 'Warm USB-C Desk Monitor Light Bar',
+      searchQuery: 'usb c monitor light bar desk lamp',
       category: 'Tech & Desk',
       vibe: 'techy',
       ratio: 0.85,
@@ -616,6 +743,7 @@ export async function getGiftRecommendations({
     {
       id: 'rec-keycap-kit',
       gift: 'Custom Matte Accent Keycap & Switch Puller Kit',
+      searchQuery: 'mechanical keyboard pbt keycap set puller',
       category: 'Tech & Gaming',
       vibe: 'techy',
       ratio: 0.78,
@@ -628,6 +756,7 @@ export async function getGiftRecommendations({
     {
       id: 'rec-eco-furoshiki-coffee',
       gift: 'Furoshiki-Wrapped Local Roast Coffee & Bamboo Tumbler',
+      searchQuery: 'bamboo insulated coffee tumbler roasted coffee gift',
       category: 'Sustainable Living',
       vibe: 'cozy',
       ratio: 0.72,
@@ -640,6 +769,7 @@ export async function getGiftRecommendations({
     {
       id: 'rec-eco-ceramic-planter',
       gift: 'Handcrafted Terracotta Desk Planter & Hardy Succulent',
+      searchQuery: 'handmade ceramic terracotta desk planter pot succulent',
       category: 'Art & Botanicals',
       vibe: 'thoughtful',
       ratio: 0.62,
@@ -652,6 +782,7 @@ export async function getGiftRecommendations({
     {
       id: 'rec-eco-stone-notebook',
       gift: 'Recycled Paper Dot-Grid Journal & Refillable Metal Pen',
+      searchQuery: 'recycled dot grid hardcover journal metal pen gift',
       category: 'Stationery & Desk',
       vibe: 'budget',
       ratio: 0.58,
@@ -664,6 +795,7 @@ export async function getGiftRecommendations({
     {
       id: 'rec-eco-digital-voucher',
       gift: 'Zero-Packaging Indie E-Book / Game Gift Pass',
+      searchQuery: 'digital e gift card gaming kindle voucher',
       category: 'Digital & Zero-Waste',
       vibe: 'techy',
       ratio: 0.7,
@@ -676,6 +808,7 @@ export async function getGiftRecommendations({
     {
       id: 'rec-eco-beeswax-treats',
       gift: 'Artisanal Dark Chocolate & Handmade Beeswax Desk Candle',
+      searchQuery: 'artisan dark chocolate scented beeswax jar candle gift',
       category: 'Festive Treats',
       vibe: 'cozy',
       ratio: 0.52,
@@ -688,6 +821,7 @@ export async function getGiftRecommendations({
     {
       id: 'rec-travel-cubes',
       gift: 'Recycled-Fabric Compression Travel & Cable Pouch',
+      searchQuery: 'travel electronics cable organizer pouch bag',
       category: 'Travel & Lifestyle',
       vibe: 'budget',
       ratio: 0.64,
@@ -701,8 +835,8 @@ export async function getGiftRecommendations({
 
   const filtered = catalog
     .filter((item) => {
-      const text = `${item.gift} ${item.category} ${item.ecoBadge || ''}`.toLowerCase();
-      return !blockedTerms.some((term) => text.includes(term));
+      const text = `${item.gift} ${item.category} ${item.ecoBadge || ''}`;
+      return !containsDislikedTerm(text, dislikes);
     })
     .filter((item) => (!sustainableMode ? true : item.sustainable))
     .filter((item) => vibe === 'all' || item.vibe === vibe)
@@ -725,6 +859,7 @@ export async function getGiftRecommendations({
         maxBudget,
         Math.max(150, Math.round((maxBudget * item.ratio) / 50) * 50)
       );
+      const retailers = buildRetailers(item.gift, item.searchQuery, item.sustainable);
 
       return {
         ...item,
@@ -732,6 +867,8 @@ export async function getGiftRecommendations({
         estimated_budget,
         currency,
         reason: item.buildReason(uniqueMatches),
+        buyUrl: retailers[0].url,
+        retailers,
         score: keywordHits + (sustainableMode && item.sustainable ? 1 : 0),
       };
     })

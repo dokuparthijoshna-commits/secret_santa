@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Ban,
   ExternalLink,
   Gift,
-  Heart,
   Leaf,
+  LockKeyhole,
   MessageSquareMore,
   Send,
   Sparkles,
-  X,
 } from 'lucide-react';
 import AssignmentCard from '../components/AssignmentCard';
 import { demoSignIn } from '../services/auth';
+import { isCloudAmplifyConfigured } from '../services/awsBackend.js';
 import {
   getAnonymousThread,
   getMyAssignment,
@@ -34,10 +33,11 @@ export default function Reveal({ user }) {
   const [assignment, setAssignment] = useState(null);
   const [revealed, setRevealed] = useState(false);
 
-  const askDialogRef = useRef(null);
-  const [askOpen, setAskOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [questionText, setQuestionText] = useState('');
+  const [actionError, setActionError] = useState('');
+  const questionInputRef = useRef(null);
+  const messagesRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -80,311 +80,311 @@ export default function Reveal({ user }) {
   }, [user, selectedEventId]);
 
   useEffect(() => {
-    const dialog = askDialogRef.current;
-    if (!dialog) return;
-    if (askOpen && !dialog.open) {
-      dialog.showModal();
-    } else if (!askOpen && dialog.open) {
-      dialog.close();
+    if (messagesRef.current) {
+      messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
     }
-  }, [askOpen]);
+  }, [messages, revealed]);
 
   const handleStatusChange = async (newStatus) => {
     if (!user || !selectedEventId) return;
-    await updateGiftStatus(selectedEventId, user.id, newStatus);
-    setAssignment((prev) => (prev ? { ...prev, giftStatus: newStatus } : prev));
+    setActionError('');
+    try {
+      await updateGiftStatus(selectedEventId, user.id, newStatus);
+      setAssignment((prev) => (prev ? { ...prev, giftStatus: newStatus } : prev));
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to update gift status.');
+    }
   };
 
   const handleSendQuestion = async (e) => {
     e.preventDefault();
     if (!questionText.trim() || !assignment?.recipient) return;
-    const updated = await sendAnonymousQuestion(
-      selectedEventId,
-      user.id,
-      assignment.recipient.id,
-      questionText
-    );
-    setMessages(updated);
-    setQuestionText('');
+    setActionError('');
+    try {
+      const updated = await sendAnonymousQuestion(
+        selectedEventId,
+        user.id,
+        assignment.recipient.id,
+        questionText
+      );
+      setMessages(updated);
+      setQuestionText('');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to send question.');
+    }
+  };
+
+  const handleFocusChat = () => {
+    questionInputRef.current?.focus();
   };
 
   if (!user) {
     return (
-      <div className="container-narrow">
-        <div className="card card-highlight" style={{ textAlign: 'center' }}>
+      <div className="reveal-page reveal-auth-gate">
+        <section className="reveal-empty-state">
+          <span className="reveal-empty-icon"><LockKeyhole size={22} aria-hidden="true" /></span>
           <h1>Private Assignment Reveal</h1>
-          <p className="mb-2">Sign in to privately unwrap your assigned Secret Santa recipient.</p>
-          <div className="flex-wrap" style={{ justifyContent: 'center' }}>
+          <p>Sign in to privately unwrap your assigned Secret Santa recipient.</p>
+          <div className="reveal-empty-actions">
             <Link to="/login" className="btn btn-primary">Sign In / Create Account</Link>
-            <button type="button" className="btn btn-gold" onClick={() => demoSignIn('user-joshna')}>
-              Try Instant Guest Access
-            </button>
+            {!isCloudAmplifyConfigured() && (
+              <button type="button" className="btn btn-gold" onClick={() => demoSignIn('user-joshna')}>
+                Try Instant Guest Access
+              </button>
+            )}
           </div>
-        </div>
+        </section>
       </div>
     );
   }
 
   return (
-    <div className="container-narrow">
-      <div className="page-head">
-        <div>
-          <h1>Private Assignment Reveal</h1>
-          <p>Only your own Secret Santa match is shown here. All other pairings stay sealed.</p>
-        </div>
-
-        {events.length > 0 && (
-          <div className="field" style={{ minWidth: '250px' }}>
-            <label htmlFor="reveal-event-select" className="field-label">Select Group</label>
+    <div className="reveal-page">
+      {events.length > 0 && (
+        <div className="reveal-page-toolbar">
+          <div className="reveal-group-context">
+            <span className="reveal-page-kicker">Your private holiday exchange</span>
+            <strong>{assignment?.event?.name || events.find((event) => event.id === selectedEventId)?.name}</strong>
+          </div>
+          <div className="field reveal-event-select">
+            <label htmlFor="reveal-event-select" className="visually-hidden">Select Secret Santa group</label>
             <select
               id="reveal-event-select"
               className="select"
               value={selectedEventId}
-              onChange={(e) => setSelectedEventId(e.target.value)}
+              onChange={(event) => setSelectedEventId(event.target.value)}
             >
-              {events.map((evt) => (
-                <option key={evt.id} value={evt.id}>
-                  {evt.name} ({evt.status})
+              {events.map((event) => (
+                <option key={event.id} value={event.id}>
+                  {event.name} ({event.status})
                 </option>
               ))}
             </select>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="status-banner error mb-2" role="alert">
+          <span>{actionError}</span>
+        </div>
+      )}
 
       {!assignment || !assignment.drawn ? (
-        <div className="card card-highlight">
+        <section className="reveal-empty-state">
+          <span className="reveal-empty-icon"><Gift size={23} aria-hidden="true" /></span>
           {assignment?.event?.status === 'Draw Complete' ? (
             <>
-              <h2 style={{ fontSize: '1.35rem' }}>Host-Only Event</h2>
+              <h1>Host-only event</h1>
               <p>
-                You organised <strong>{assignment.event.name}</strong> without participating in the draw,
-                so you do not have an assigned recipient—and all guest pairings remain privately sealed.
+                You organised <strong>{assignment.event.name}</strong> without participating in the draw.
+                Guest pairings remain privately sealed.
               </p>
             </>
           ) : (
             <>
-              <h2 style={{ fontSize: '1.35rem' }}>Names Haven&apos;t Been Drawn Yet</h2>
+              <h1>Names haven&apos;t been drawn yet</h1>
               <p>
-                This group is currently collecting participants and wishlists. Once your organiser runs the draw
-                from the <Link to="/dashboard">Dashboard</Link>, your sealed envelope will appear right here.
+                Once your organiser runs the draw from the <Link to="/dashboard">Dashboard</Link>,
+                your private envelope will appear here.
               </p>
             </>
           )}
-          <Link to="/dashboard" className="btn btn-secondary btn-sm">
-            Back to Dashboard
-          </Link>
-        </div>
+          <Link to="/dashboard" className="btn btn-gold">Back to Dashboard</Link>
+        </section>
       ) : (
-        <div className="form-stack">
+        <div className="reveal-dashboard-grid">
           <AssignmentCard
             event={assignment.event}
             recipient={assignment.recipient}
             revealed={revealed}
-            onToggleReveal={() => setRevealed((prev) => !prev)}
+            onToggleReveal={() => setRevealed((previous) => !previous)}
             giftStatus={assignment.giftStatus}
             onChangeStatus={handleStatusChange}
-            onOpenAskModal={() => setAskOpen(true)}
+            onFocusChat={handleFocusChat}
           />
 
-          {revealed && (
-            <section className="card" aria-labelledby="recipient-wishlist-heading">
-              <div className="card-header">
-                <div>
-                  <div className="flex-wrap mb-1" style={{ gap: '0.4rem' }}>
-                    <span className="badge badge-emerald">
-                      <Heart size={13} aria-hidden="true" />
-                      <span>Recipient Wishlist</span>
-                    </span>
-                    {assignment.recipientWishlist?.preferEco && (
-                      <span className="badge badge-gold">
-                        <Leaf size={13} aria-hidden="true" />
-                        <span>Prefers Sustainable Gifts</span>
-                      </span>
-                    )}
+          {revealed ? (
+            <div className="reveal-side-column">
+              <section className="reveal-detail-card" aria-labelledby="recipient-wishlist-heading">
+                <div className="reveal-detail-heading">
+                  <div>
+                    <span className="reveal-panel-kicker">A thoughtful starting point</span>
+                    <h2 id="recipient-wishlist-heading">{assignment.recipient.name}&apos;s Wishlist <span aria-hidden="true">🎁</span></h2>
                   </div>
-                  <h2 id="recipient-wishlist-heading" style={{ fontSize: '1.4rem', marginBottom: 0 }}>
-                    What {assignment.recipient.name} Loves
-                  </h2>
+                  <span className="reveal-budget-label">
+                    Budget: {formatCurrency(assignment.event.budget, assignment.event.currency)}
+                  </span>
                 </div>
-                <Link
-                  to={`/recommendations?eventId=${encodeURIComponent(assignment.event.id)}${
-                    assignment.recipientWishlist?.preferEco || assignment.event.sustainableDefault
-                      ? '&eco=true'
-                      : ''
-                  }`}
-                  className="btn btn-gold btn-sm"
-                >
-                  <Sparkles size={15} aria-hidden="true" />
-                  <span>Find Gift Ideas</span>
-                </Link>
-              </div>
 
-              {assignment.recipientWishlist ? (
-                <div className="form-stack" style={{ gap: '1rem' }}>
-                  <div>
-                    <strong style={{ display: 'block', marginBottom: '0.4rem' }}>Interests &amp; Hobbies</strong>
-                    <div className="chip-row">
-                      {(assignment.recipientWishlist.interests || []).map((tag) => (
-                        <span key={tag} className="chip">{tag}</span>
-                      ))}
+                {assignment.recipientWishlist ? (
+                  <>
+                    <div className="reveal-wishlist-grid">
+                      <div className="reveal-wishlist-field">
+                        <strong>Interests</strong>
+                        <p>{(assignment.recipientWishlist.interests || []).join(', ') || 'No interests shared yet'}</p>
+                      </div>
+                      <div className="reveal-wishlist-field">
+                        <strong>Favourite colour</strong>
+                        <p>{assignment.recipientWishlist.favouriteColour || 'No preference shared'}</p>
+                      </div>
+                      <div className="reveal-wishlist-field">
+                        <strong>Desired gifts</strong>
+                        {(assignment.recipientWishlist.desiredGifts || []).length > 0 ? (
+                          <ul className="reveal-desired-gift-list">
+                            {assignment.recipientWishlist.desiredGifts.map((item) => {
+                              const storeUrl =
+                                String(assignment.event.currency || 'INR').toUpperCase() === 'INR'
+                                  ? `https://www.amazon.in/s?k=${encodeURIComponent(item)}`
+                                  : `https://www.amazon.com/s?k=${encodeURIComponent(item)}`;
+                              return (
+                                <li key={item}>
+                                  <span>{item}</span>
+                                  <a href={storeUrl} target="_blank" rel="noopener noreferrer">
+                                    Shop online <ExternalLink size={11} aria-hidden="true" />
+                                  </a>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : (
+                          <p>No specific gifts listed</p>
+                        )}
+                      </div>
+                      <div className="reveal-wishlist-field">
+                        <strong>Dislikes / avoid</strong>
+                        <p>{(assignment.recipientWishlist.dislikes || []).join(', ') || 'Nothing listed'}</p>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="grid-2">
-                    <div>
-                      <strong style={{ display: 'block', marginBottom: '0.25rem' }}>Favourite Colour</strong>
-                      <p style={{ margin: 0 }}>{assignment.recipientWishlist.favouriteColour || 'No preference'}</p>
-                    </div>
-                    <div>
-                      <strong style={{ display: 'block', marginBottom: '0.25rem' }}>Favourite Snacks / Treats</strong>
-                      <p style={{ margin: 0 }}>{assignment.recipientWishlist.favouriteFood || 'No preference'}</p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <strong style={{ display: 'block', marginBottom: '0.35rem' }}>Desired Gifts</strong>
-                    <ul style={{ margin: 0, paddingLeft: '1.25rem', color: 'var(--text-mist)' }}>
-                      {(assignment.recipientWishlist.desiredGifts || []).map((item) => (
-                        <li key={item}>
-                          <Gift size={14} style={{ verticalAlign: 'middle', marginRight: '0.4rem', color: 'var(--gold-300)' }} aria-hidden="true" />
-                          {item}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  {(assignment.recipientWishlist.ecoTags || []).length > 0 && (
-                    <div>
-                      <strong style={{ display: 'block', marginBottom: '0.35rem' }}>Sustainable Preferences</strong>
-                      <div className="chip-row">
-                        {assignment.recipientWishlist.ecoTags.map((tag) => (
-                          <span key={tag} className="badge badge-emerald">
-                            <Leaf size={12} aria-hidden="true" />
-                            <span>{tag}</span>
+                    {(assignment.recipientWishlist.favouriteFood || assignment.recipientWishlist.preferEco || assignment.recipientWishlist.ecoTags?.length > 0) && (
+                      <div className="reveal-wishlist-extras">
+                        {assignment.recipientWishlist.favouriteFood && (
+                          <span><strong>Favourite treats:</strong> {assignment.recipientWishlist.favouriteFood}</span>
+                        )}
+                        {(assignment.recipientWishlist.preferEco || assignment.recipientWishlist.ecoTags?.length > 0) && (
+                          <span className="reveal-eco-preference">
+                            <Leaf size={14} aria-hidden="true" />
+                            {assignment.recipientWishlist.ecoTags?.length > 0
+                              ? assignment.recipientWishlist.ecoTags.join(' · ')
+                              : 'Sustainable gifts preferred'}
                           </span>
-                        ))}
+                        )}
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {(assignment.recipientWishlist.dislikes || []).length > 0 && (
-                    <div className="status-banner error">
-                      <Ban size={18} aria-hidden="true" />
-                      <div>
-                        <strong>Avoid / Dislikes:</strong>{' '}
-                        {assignment.recipientWishlist.dislikes.join(', ')}
-                      </div>
-                    </div>
-                  )}
-
-                  {assignment.recipientWishlist.wishlistUrl && (
-                    <div>
+                    {assignment.recipientWishlist.wishlistUrl && (
                       <a
                         href={assignment.recipientWishlist.wishlistUrl}
                         target="_blank"
-                        rel="noreferrer"
-                        className="btn btn-secondary btn-sm"
+                        rel="noopener noreferrer"
+                        className="reveal-wishlist-url"
                       >
-                        <ExternalLink size={15} aria-hidden="true" />
-                        <span>Open External Wishlist Link</span>
+                        <ExternalLink size={14} aria-hidden="true" />
+                        View wishlist link
                       </a>
-                    </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="reveal-wishlist-empty">
+                    {assignment.recipient.name} hasn&apos;t filled out a wishlist yet. Ask anonymously below for a few hints.
+                  </p>
+                )}
+
+                <div className="reveal-giftfinder-callout">
+                  <Sparkles size={19} aria-hidden="true" />
+                  <div>
+                    <strong>Personalised gift ideas</strong>
+                    <span>Explore options that fit their interests and your budget.</span>
+                  </div>
+                  <Link
+                    to={`/recommendations?eventId=${encodeURIComponent(assignment.event.id)}${
+                      assignment.recipientWishlist?.preferEco || assignment.event.sustainableDefault
+                        ? '&eco=true'
+                        : ''
+                    }`}
+                    className="btn btn-gold btn-sm"
+                  >
+                    Find gift ideas
+                  </Link>
+                </div>
+              </section>
+
+              <section className="reveal-chat-card" aria-labelledby="anonymous-chat-heading">
+                <div className="reveal-detail-heading reveal-chat-heading">
+                  <div>
+                    <span className="reveal-panel-kicker">A little mystery, a little help</span>
+                    <h2 id="anonymous-chat-heading">Anonymous Ask Your Santa <MessageSquareMore size={19} aria-hidden="true" /></h2>
+                    <p>Chat with your recipient without revealing who you are.</p>
+                  </div>
+                </div>
+
+                <div className="reveal-chat-messages" ref={messagesRef} role="log" aria-live="polite" aria-label="Anonymous conversation">
+                  {messages.length === 0 ? (
+                    <p className="reveal-chat-empty">No messages yet. Send a quick question to learn what they would love.</p>
+                  ) : (
+                    messages.map((message) => (
+                      <div
+                        key={message.id}
+                        className={`chat-bubble ${
+                          message.senderRole === 'santa' ? 'chat-bubble-santa' : 'chat-bubble-recipient'
+                        }`}
+                      >
+                        <span className="chat-bubble-sender">
+                          {message.senderRole === 'santa' ? 'Santa (You)' : assignment.recipient.name}
+                        </span>
+                        {message.text}
+                      </div>
+                    ))
                   )}
                 </div>
-              ) : (
-                <p style={{ marginBottom: 0 }}>
-                  {assignment.recipient.name} hasn&apos;t filled out their wishlist yet. Use &ldquo;Ask Anonymously&rdquo;
-                  to send them a quick question!
-                </p>
-              )}
-            </section>
+
+                <div className="reveal-quick-prompts" aria-label="Suggested anonymous questions">
+                  {QUICK_PROMPTS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => {
+                        setQuestionText(prompt);
+                        questionInputRef.current?.focus();
+                      }}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+
+                <form className="reveal-chat-compose" onSubmit={handleSendQuestion}>
+                  <label htmlFor="anon-question-input" className="visually-hidden">Anonymous message</label>
+                  <input
+                    ref={questionInputRef}
+                    id="anon-question-input"
+                    type="text"
+                    required
+                    placeholder="Type an anonymous message..."
+                    value={questionText}
+                    onChange={(event) => setQuestionText(event.target.value)}
+                  />
+                  <button type="submit" aria-label="Send anonymous message">
+                    <Send size={17} aria-hidden="true" />
+                  </button>
+                </form>
+              </section>
+            </div>
+          ) : (
+            <aside className="reveal-locked-panel">
+              <span className="reveal-locked-icon"><LockKeyhole size={22} aria-hidden="true" /></span>
+              <span className="reveal-panel-kicker">Your surprise stays yours</span>
+              <h2>The wishlist is sealed</h2>
+              <p>Break your wax seal to privately reveal your match, their wishlist, and your anonymous chat.</p>
+              <div className="reveal-locked-preview">
+                <span><Gift size={15} aria-hidden="true" /> Recipient wishlist</span>
+                <span><MessageSquareMore size={15} aria-hidden="true" /> Anonymous conversation</span>
+              </div>
+            </aside>
           )}
         </div>
       )}
-
-      <dialog
-        ref={askDialogRef}
-        className="festive-dialog"
-        aria-labelledby="ask-modal-title"
-        onClose={() => setAskOpen(false)}
-      >
-        <div className="flex-between mb-2">
-          <div className="flex-wrap" style={{ gap: '0.5rem' }}>
-            <MessageSquareMore size={20} color="#e11d48" aria-hidden="true" />
-            <h2 id="ask-modal-title" style={{ fontSize: '1.25rem', margin: 0 }}>
-              Anonymous Ask Your Santa
-            </h2>
-          </div>
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => setAskOpen(false)}
-            aria-label="Close anonymous chat"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
-
-        <p style={{ fontSize: '0.88rem' }}>
-          Ask <strong>{assignment?.recipient?.name}</strong> anything without revealing your identity.
-          They can view &amp; reply from their Dashboard.
-        </p>
-
-        <div className="chip-row mb-2" aria-label="Quick anonymous question suggestions">
-          {QUICK_PROMPTS.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              className="chip chip-btn"
-              style={{ fontSize: '0.76rem' }}
-              onClick={() => setQuestionText(prompt)}
-            >
-              {prompt}
-            </button>
-          ))}
-        </div>
-
-        <div className="chat-surface mb-2">
-          {messages.length === 0 ? (
-            <p style={{ fontSize: '0.85rem', margin: 0 }}>No anonymous messages yet.</p>
-          ) : (
-            messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`chat-bubble ${
-                  msg.senderRole === 'santa' ? 'chat-bubble-santa' : 'chat-bubble-recipient'
-                }`}
-              >
-                <span className="chat-bubble-sender">
-                  {msg.senderRole === 'santa' ? 'You (Anonymous Santa)' : assignment?.recipient?.name}
-                </span>
-                {msg.text}
-              </div>
-            ))
-          )}
-        </div>
-
-        <form className="flex-wrap" onSubmit={handleSendQuestion}>
-          <label htmlFor="anon-question-input" className="visually-hidden">
-            Anonymous question
-          </label>
-          <input
-            id="anon-question-input"
-            type="text"
-            className="input"
-            style={{ flex: 1 }}
-            required
-            placeholder="e.g., Do you prefer handmade gifts or something useful?"
-            value={questionText}
-            onChange={(e) => setQuestionText(e.target.value)}
-          />
-          <button type="submit" className="btn btn-gold">
-            <Send size={16} aria-hidden="true" />
-            <span>Send</span>
-          </button>
-        </form>
-      </dialog>
     </div>
   );
 }

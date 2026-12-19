@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -9,7 +9,7 @@ import JoinGroup from './pages/JoinGroup';
 import Wishlist from './pages/Wishlist';
 import Reveal from './pages/Reveal';
 import Recommendations from './pages/Recommendations';
-import { getCurrentUser } from './services/auth';
+import { getCurrentUser, refreshCurrentUser } from './services/auth';
 
 const SNOWFLAKES = [
   { x: '6%', size: '0.85rem', duration: '14s', delay: '-2s', sway: '16px', opacity: 0.45 },
@@ -26,7 +26,26 @@ const SNOWFLAKES = [
   { x: '97%', size: '0.75rem', duration: '13.5s', delay: '-10s', sway: '-12px', opacity: 0.4 },
 ];
 
+function ScrollToTop() {
+  const { pathname, search, hash } = useLocation();
+
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+    }
+    window.scrollTo(0, 0);
+  }, [pathname, search, hash]);
+
+  return null;
+}
+
 export default function App() {
+  const { pathname } = useLocation();
+  const isLoginRoute = pathname === '/login';
   const [user, setUser] = useState(() => getCurrentUser());
   const [snowRunning, setSnowRunning] = useState(true);
 
@@ -34,6 +53,9 @@ export default function App() {
     const syncAuth = () => setUser(getCurrentUser());
     window.addEventListener('sss-auth-change', syncAuth);
     window.addEventListener('storage', syncAuth);
+    refreshCurrentUser()
+      .then(setUser)
+      .catch((error) => console.error('Unable to restore the signed-in user.', error));
     return () => {
       window.removeEventListener('sss-auth-change', syncAuth);
       window.removeEventListener('storage', syncAuth);
@@ -41,7 +63,8 @@ export default function App() {
   }, []);
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${pathname === '/' ? ' app-shell-home' : ''}${pathname === '/reveal' ? ' app-shell-reveal' : ''}`}>
+      <ScrollToTop />
       <div className="snow-layer" data-running={snowRunning ? 'true' : 'false'} aria-hidden="true">
         {SNOWFLAKES.map((flake, idx) => (
           <span
@@ -61,13 +84,15 @@ export default function App() {
         ))}
       </div>
 
-      <Navbar
-        user={user}
-        snowRunning={snowRunning}
-        onToggleSnow={() => setSnowRunning((prev) => !prev)}
-      />
+      {!isLoginRoute && (
+        <Navbar
+          user={user}
+          snowRunning={snowRunning}
+          onToggleSnow={() => setSnowRunning((prev) => !prev)}
+        />
+      )}
 
-      <main className="main-content">
+      <main className={isLoginRoute ? 'main-content-full' : 'main-content'}>
         <Routes>
           <Route path="/" element={<Home user={user} />} />
           <Route path="/login" element={<Login />} />
@@ -81,26 +106,28 @@ export default function App() {
         </Routes>
       </main>
 
-      <footer className="site-footer">
-        <div className="footer-inner">
-          <div>
-            <strong style={{ color: 'var(--text-snow)', fontFamily: 'var(--font-display)' }}>
-              Secret Santa, Sorted
-            </strong>
-            <span style={{ marginLeft: '0.6rem' }}>
-              — The joy of giving. The magic of surprises. The secret stays safe.
-            </span>
-          </div>
+      {!isLoginRoute && (
+        <footer className="site-footer">
+          <div className="footer-inner">
+            <div>
+              <strong style={{ color: 'var(--text-snow)', fontFamily: 'var(--font-display)' }}>
+                Secret Santa, Sorted
+              </strong>
+              <span style={{ marginLeft: '0.6rem' }}>
+                — The joy of giving. The magic of surprises. The secret stays safe.
+              </span>
+            </div>
 
-          <nav className="footer-links" aria-label="Footer navigation">
-            <Link to="/create">Create Event</Link>
-            <Link to="/join">Join Group</Link>
-            <Link to="/wishlist">Wishlist</Link>
-            <Link to="/reveal">Reveal</Link>
-            <Link to="/recommendations">Gift Finder</Link>
-          </nav>
-        </div>
-      </footer>
+            <nav className="footer-links" aria-label="Footer navigation">
+              <Link to="/create">Create Event</Link>
+              <Link to="/join">Join Group</Link>
+              <Link to="/wishlist">Wishlist</Link>
+              <Link to="/reveal">Reveal</Link>
+              <Link to="/recommendations">Gift Finder</Link>
+            </nav>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { createEvent } from '../services/api';
 import { demoSignIn } from '../services/auth';
+import { isCloudAmplifyConfigured } from '../services/awsBackend.js';
 
 const STEPS = ['Participants', 'Restrictions', 'Details', 'Publish'];
 
@@ -210,9 +211,11 @@ export default function CreateGroup({ user }) {
           <p className="mb-2">Sign in first so you are registered as the event organiser.</p>
           <div className="flex-wrap" style={{ justifyContent: 'center' }}>
             <Link to="/login" className="btn btn-primary">Login / Sign Up</Link>
-            <button type="button" className="btn btn-gold" onClick={() => demoSignIn('user-joshna')}>
-              Demo Sign In as Joshna
-            </button>
+            {!isCloudAmplifyConfigured() && (
+              <button type="button" className="btn btn-gold" onClick={() => demoSignIn('user-joshna')}>
+                Demo Sign In as Joshna
+              </button>
+            )}
           </div>
         </div>
       </div>

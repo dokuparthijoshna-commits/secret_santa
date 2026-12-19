@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Calendar, Leaf, Search, UserPlus, Users } from 'lucide-react';
 import { demoSignIn } from '../services/auth';
+import { isAwsBackendConfigured, isCloudAmplifyConfigured } from '../services/awsBackend.js';
 import { formatCurrency, getEventByCode, joinEvent } from '../services/api';
 
 const SAMPLE_CODES = ['ECOSWAP6', 'WINTER26'];
 
 export default function JoinGroup({ user }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const [code, setCode] = useState(() => searchParams.get('code') || 'ECOSWAP6');
+  const [participantId, setParticipantId] = useState('');
   const [previewEvent, setPreviewEvent] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -18,18 +21,32 @@ export default function JoinGroup({ user }) {
     let active = true;
     async function lookup() {
       const clean = code.trim();
+      if (isAwsBackendConfigured() && !user) {
+        if (active) setPreviewEvent(null);
+        return;
+      }
       if (clean.length < 4) {
         if (active) setPreviewEvent(null);
         return;
       }
-      const found = await getEventByCode(clean);
-      if (active) setPreviewEvent(found);
+      try {
+        const found = await getEventByCode(clean);
+        if (active) {
+          setPreviewEvent(found);
+          const availableInvite = found?.members?.find(
+            (member) => member.id.startsWith('guest-') || member.id === user?.id
+          );
+          setParticipantId(availableInvite?.id || '');
+        }
+      } catch (lookupError) {
+        if (active) setError(lookupError.message);
+      }
     }
     lookup();
     return () => {
       active = false;
     };
-  }, [code]);
+  }, [code, user]);
 
   const handleJoin = async (e) => {
     e.preventDefault();
@@ -40,7 +57,7 @@ export default function JoinGroup({ user }) {
     }
     setBusy(true);
     try {
-      const joined = await joinEvent(code, user);
+      const joined = await joinEvent(code, user, participantId);
       navigate(`/wishlist?eventId=${encodeURIComponent(joined.id)}`);
     } catch (err) {
       setError(err.message);
@@ -62,7 +79,10 @@ export default function JoinGroup({ user }) {
         <div className="status-banner info mb-2">
           <div>
             <strong>Sign in to join a group:</strong>{' '}
-            <Link to="/login">Sign In / Create Account</Link> or{' '}
+            <Link to={`/login?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`}>
+              Sign In / Create Account
+            </Link>
+            {!isCloudAmplifyConfigured() && <> or{' '}
             <button
               type="button"
               className="btn btn-gold btn-sm"
@@ -70,7 +90,7 @@ export default function JoinGroup({ user }) {
               onClick={() => demoSignIn('user-joshna')}
             >
               Try as Guest (Joshna)
-            </button>
+            </button></>}
           </div>
         </div>
       )}
@@ -116,6 +136,25 @@ export default function JoinGroup({ user }) {
             ))}
           </div>
         </div>
+
+        {previewEvent && (
+          <div className="field">
+            <label htmlFor="participant-slot" className="field-label">I&apos;m joining as</label>
+            <select
+              id="participant-slot"
+              className="select"
+              value={participantId}
+              onChange={(event) => setParticipantId(event.target.value)}
+            >
+              <option value="">A new participant</option>
+              {previewEvent.members
+                .filter((member) => member.id.startsWith('guest-') || member.id === user?.id)
+                .map((member) => (
+                  <option key={member.id} value={member.id}>{member.name}</option>
+                ))}
+            </select>
+          </div>
+        )}
 
         <button type="submit" className="btn btn-primary" disabled={busy || !previewEvent}>
           <UserPlus size={17} aria-hidden="true" />
@@ -163,7 +202,7 @@ export default function JoinGroup({ user }) {
           </div>
         </section>
       ) : (
-        code.trim().length >= 4 && (
+        code.trim().length >= 4 && !(isAwsBackendConfigured() && !user) && (
           <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <Search size={18} aria-hidden="true" />
             <p style={{ margin: 0 }}>No event matches &ldquo;{code.trim()}&rdquo; yet. Check the code with your organiser.</p>

@@ -8,6 +8,8 @@ dist-ssr/
 .env
 .env.*
 !.env.example
+amplify_outputs.json
+.amplify/
 
 # Python (Phase 2+ backend & tests)
 __pycache__/

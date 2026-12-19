@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
   Check,
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import Countdown from '../components/Countdown';
 import { demoSignIn } from '../services/auth';
+import { isAwsBackendConfigured, isCloudAmplifyConfigured } from '../services/awsBackend.js';
 import {
   addDemoParticipant,
   formatCurrency,
@@ -28,6 +29,10 @@ import {
 } from '../services/api';
 
 export default function Dashboard({ user }) {
+  const [searchParams] = useSearchParams();
+  const createEventPath = searchParams.get('includeSelf') === 'false'
+    ? '/create?includeSelf=false'
+    : '/create';
   const [events, setEvents] = useState([]);
   const [inbox, setInbox] = useState([]);
   const [replyDrafts, setReplyDrafts] = useState({});
@@ -102,9 +107,14 @@ export default function Dashboard({ user }) {
     e.preventDefault();
     const draft = (replyDrafts[item.threadKey] || '').trim();
     if (!draft || !user) return;
-    await replyToAnonymousSanta(item.eventId, item.threadKey, user.id, draft);
-    setReplyDrafts((prev) => ({ ...prev, [item.threadKey]: '' }));
-    await loadDashboard(user);
+    setDrawError('');
+    try {
+      await replyToAnonymousSanta(item.eventId, item.threadKey, user.id, draft);
+      setReplyDrafts((prev) => ({ ...prev, [item.threadKey]: '' }));
+      await loadDashboard(user);
+    } catch (err) {
+      setDrawError(err instanceof Error ? err.message : 'Unable to send reply.');
+    }
   };
 
   if (!user) {
@@ -119,13 +129,13 @@ export default function Dashboard({ user }) {
             <Link to="/login" className="btn btn-primary">
               Sign In / Create Account
             </Link>
-            <button
+            {!isCloudAmplifyConfigured() && <button
               type="button"
               className="btn btn-gold"
               onClick={() => demoSignIn('user-joshna')}
             >
               Try Instant Guest Access
-            </button>
+            </button>}
           </div>
         </div>
       </div>
@@ -147,7 +157,7 @@ export default function Dashboard({ user }) {
         </div>
 
         <div className="flex-wrap">
-          <Link to="/create" className="btn btn-primary">
+          <Link to={createEventPath} className="btn btn-primary">
             <PlusCircle size={17} aria-hidden="true" />
             <span>Create Event</span>
           </Link>
@@ -341,7 +351,7 @@ export default function Dashboard({ user }) {
           <div className="card">
             <p className="mb-2">You haven&apos;t joined any Secret Santa groups yet.</p>
             <div className="flex-wrap">
-              <Link to="/create" className="btn btn-primary btn-sm">Create Event</Link>
+              <Link to={createEventPath} className="btn btn-primary btn-sm">Create Event</Link>
               <Link to="/join" className="btn btn-secondary btn-sm">Join via Code</Link>
             </div>
           </div>
@@ -456,7 +466,7 @@ export default function Dashboard({ user }) {
 
                     {isOrganiser && !isDrawn && (
                       <>
-                        {evt.members.length < evt.minParticipants && (
+                        {evt.members.length < evt.minParticipants && !isAwsBackendConfigured() && (
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"

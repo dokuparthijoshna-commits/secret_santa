@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Leaf, Plus, Save, X } from 'lucide-react';
 import { demoSignIn } from '../services/auth';
+import { isCloudAmplifyConfigured } from '../services/awsBackend.js';
 import { getWishlist, listMyEvents, saveWishlist } from '../services/api';
 
 const PRESET_CATEGORIES = [
@@ -38,6 +39,7 @@ export default function Wishlist({ user }) {
   const [preferEco, setPreferEco] = useState(false);
   const [ecoTags, setEcoTags] = useState([]);
   const [savedNotice, setSavedNotice] = useState('');
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -138,8 +140,14 @@ export default function Wishlist({ user }) {
       ecoTags: preferEco ? ecoTags : [],
     };
 
-    await saveWishlist(selectedEventId, user.id, payload);
-    setSavedNotice('Your wishlist & sustainable preferences are saved for your Secret Santa!');
+    setSaveError('');
+    setSavedNotice('');
+    try {
+      await saveWishlist(selectedEventId, user.id, payload);
+      setSavedNotice('Your wishlist & sustainable preferences are saved for your Secret Santa!');
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Unable to save wishlist.');
+    }
   };
 
   if (!user) {
@@ -150,9 +158,11 @@ export default function Wishlist({ user }) {
           <p className="mb-2">Sign in to save your hobbies, gift ideas, and dislikes.</p>
           <div className="flex-wrap" style={{ justifyContent: 'center' }}>
             <Link to="/login" className="btn btn-primary">Login / Sign Up</Link>
-            <button type="button" className="btn btn-gold" onClick={() => demoSignIn('user-joshna')}>
-              Demo as Joshna
-            </button>
+            {!isCloudAmplifyConfigured() && (
+              <button type="button" className="btn btn-gold" onClick={() => demoSignIn('user-joshna')}>
+                Demo as Joshna
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -167,6 +177,12 @@ export default function Wishlist({ user }) {
           <p>Help your Secret Santa and the AI Gift Assistant pick something you&apos;ll genuinely love.</p>
         </div>
       </div>
+
+      {saveError && (
+        <div className="status-banner error mb-2" role="alert">
+          <span>{saveError}</span>
+        </div>
+      )}
 
       {savedNotice && (
         <div className="status-banner success mb-2" role="status">
