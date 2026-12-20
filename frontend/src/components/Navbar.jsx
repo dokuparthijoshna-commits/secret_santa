@@ -27,7 +27,6 @@ const NAV_ITEMS = [
 const PUBLIC_NAV_ITEMS = [
   { to: '/#how-it-works', label: 'How It Works' },
   { to: '/#features', label: 'Features' },
-  { to: '/#pricing', label: 'Pricing' },
   { to: '/#faq', label: 'FAQ' },
 ];
 
@@ -94,7 +93,11 @@ export default function Navbar({
                 ))
               : NAV_ITEMS.map(({ to, label }) => (
                   <li key={to}>
-                    <NavLink to={to === '/create' ? createDestination : to} className="nav-link">
+                    <NavLink
+                      to={to === '/create' ? createDestination : to}
+                      className="nav-link"
+                      onClick={(event) => event.currentTarget.blur()}
+                    >
                       <span>{label}</span>
                     </NavLink>
                   </li>

@@ -413,7 +413,7 @@ export default function Wishlist({ user }) {
             </div>
           </div>
 
-          <div className="flex-between">
+          <div className="flex-between wishlist-sticky-bar">
             <Link to="/dashboard" className="btn btn-ghost">Back to Dashboard</Link>
             <button type="submit" className="btn btn-primary">
               <Save size={17} aria-hidden="true" />

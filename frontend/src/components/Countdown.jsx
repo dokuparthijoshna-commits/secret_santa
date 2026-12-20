@@ -52,6 +52,18 @@ function HollyCornerAccent() {
   );
 }
 
+function formatDisplayDate(isoDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoDate || ''))) return isoDate;
+  const parsed = new Date(`${isoDate}T00:00:00Z`);
+  if (!Number.isFinite(parsed.getTime())) return isoDate;
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(parsed);
+}
+
 export default function Countdown({
   targetDate = '2026-12-25',
   label = 'Countdown to Gift Exchange',
@@ -91,7 +103,9 @@ export default function Countdown({
           )}
           <span>{label}</span>
         </span>
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{targetDate}</span>
+        <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+          {formatDisplayDate(targetDate)}
+        </span>
       </div>
 
       {timeLeft.finished ? (

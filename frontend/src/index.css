@@ -7772,3 +7772,106 @@ dialog.festive-dialog::backdrop {
     order: 3;
   }
 }
+
+/* =====================================================================
+   UI Polish Fixes: Home Spacing, Login Fold, Nav Focus, Sticky Save
+   ===================================================================== */
+
+/* 1. Tighter vertical spacing under Start Exchange on Home card */
+.home-join-prompt {
+  margin: 0.55rem 0 0;
+}
+
+/* 2. Login page: fit Quick User Profiles cleanly & prevent logo/lights overlap */
+.login-visual-brand {
+  position: relative;
+  z-index: 3;
+}
+
+.login-brand-link {
+  padding: 0.42rem 0.9rem;
+  border-radius: 9999px;
+  background: rgba(8, 34, 23, 0.84);
+  border: 1px solid rgba(255, 224, 141, 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.login-string-lights {
+  top: 10px;
+  left: 110px;
+  width: calc(100% - 100px);
+}
+
+.login-form-panel {
+  padding: 2.65rem clamp(1.25rem, 4vw, 3rem) 1.5rem;
+}
+
+.login-panel-header h1 {
+  margin-bottom: 0.25rem;
+}
+
+.login-panel-header p {
+  margin-bottom: 0.95rem;
+}
+
+.login-tab-bar {
+  margin-bottom: 0.95rem;
+}
+
+.login-form-stack {
+  gap: 0.72rem;
+}
+
+.login-quick-profiles {
+  margin-top: 1.05rem;
+}
+
+.login-divider {
+  margin-bottom: 0.75rem;
+}
+
+.login-avatar-ring {
+  width: 54px;
+  height: 54px;
+}
+
+/* 3. Remove stray blue focus/selection highlight behind inactive nav links */
+.site-header .nav-link {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.site-header .nav-link:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+.site-header .nav-link:not([aria-current='page']):focus:not(:focus-visible) {
+  background: transparent;
+}
+
+.site-header .nav-link:focus-visible {
+  outline: 2px solid var(--cranberry-500);
+  outline-offset: 2px;
+}
+
+/* 4. Sticky Save Wishlist action bar (Light & Dark Christmas themes) */
+.wishlist-sticky-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  margin: 0.5rem -1.25rem -1.25rem;
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0 0 1.1rem 1.1rem;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 -8px 22px -16px rgba(27, 55, 47, 0.28);
+}
+
+.app-shell[data-christmas-theme='dark'] .wishlist-sticky-bar {
+  background: rgba(14, 43, 33, 0.96);
+  border-top-color: rgba(229, 193, 108, 0.24);
+  box-shadow: 0 -8px 24px -16px rgba(0, 0, 0, 0.65);
+}

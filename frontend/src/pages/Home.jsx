@@ -214,7 +214,6 @@ const FAQS = [
 
 export default function Home({ user }) {
   const [organiserName, setOrganiserName] = useState(user?.name || '');
-  const [includeOrganiser, setIncludeOrganiser] = useState(true);
   const navigate = useNavigate();
 
   const startExchange = (event) => {
@@ -222,10 +221,7 @@ export default function Home({ user }) {
     const name = organiserName.trim() || user?.name || '';
     if (!name) return;
 
-    const params = new URLSearchParams({
-      name,
-      includeSelf: includeOrganiser ? 'true' : 'false',
-    });
+    const params = new URLSearchParams({ name });
     navigate(`/login?${params.toString()}`);
   };
 
@@ -309,18 +305,6 @@ export default function Home({ user }) {
             <p className="home-join-prompt">
               Create a gift exchange or <Link to="/join">enter a joining code</Link>
             </p>
-
-            <details className="home-exchange-options">
-              <summary>Exchange options</summary>
-              <label className="home-organiser-option">
-                <input
-                  type="checkbox"
-                  checked={includeOrganiser}
-                  onChange={(event) => setIncludeOrganiser(event.target.checked)}
-                />
-                <span>Include me in the gift exchange</span>
-              </label>
-            </details>
           </div>
         </section>
 
