@@ -311,11 +311,14 @@ export async function ensureGuestUser(name, { forceSwitch = false } = {}) {
 }
 
 export async function signOut() {
-  if (isCloudAmplifyConfigured()) {
-    const { signOut: amplifySignOut } = await loadAmplifyAuth();
-    await amplifySignOut();
+  try {
+    if (isCloudAmplifyConfigured()) {
+      const { signOut: amplifySignOut } = await loadAmplifyAuth();
+      await amplifySignOut();
+    }
+  } finally {
+    setLocalAwsToken('');
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+    window.dispatchEvent(new Event('sss-auth-change'));
   }
-  setLocalAwsToken('');
-  localStorage.removeItem(AUTH_STORAGE_KEY);
-  window.dispatchEvent(new Event('sss-auth-change'));
 }

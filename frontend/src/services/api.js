@@ -1,6 +1,6 @@
 /**
  * Frontend-Only Local State & Service Layer.
- * Implements AI Gift Intelligence, Sustainable Gift Mode, Two-Way Anonymous Ask Your Santa,
+ * Implements Gift Recommendations, Sustainable Gift Mode, Two-Way Anonymous Ask Your Santa,
  * and Privacy-First Blind Assignment previews in localStorage.
  */
 
@@ -623,7 +623,7 @@ export async function removeParticipant(eventId, participantId, resetDraw = fals
 }
 
 /**
- * AI Gift Intelligence + Sustainable Gift Mode Engine.
+ * Gift Recommendations + Sustainable Gift Mode Engine.
  * Uses the AWS Lambda backend when connected to an event, with a local fallback for custom searches.
  */
 export async function getGiftRecommendations({

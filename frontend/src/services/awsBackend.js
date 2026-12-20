@@ -84,6 +84,17 @@ async function invoke(operationType, action, input) {
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
+      if (response.status === 401) {
+        setLocalAwsToken('');
+        try {
+          localStorage.removeItem('sss_auth_session_v1');
+        } catch {
+          // ignore storage errors
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('sss-auth-change'));
+        }
+      }
       throw new Error(payload.error || 'AWS backend operation failed.');
     }
     return payload.data;

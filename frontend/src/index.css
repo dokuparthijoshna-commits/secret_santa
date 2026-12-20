@@ -6857,3 +6857,620 @@ dialog.festive-dialog::backdrop {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* =====================================================================
+   Global Full-Width Container & Header Alignment (All Pages)
+   ===================================================================== */
+
+.site-header .nav-inner,
+.site-header-consistent .nav-inner,
+.site-header-consistent.site-header-public .nav-inner,
+.app-shell-home .site-header-consistent .nav-inner {
+  width: 100%;
+  max-width: 1440px;
+  min-height: 68px;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3.5vw, 2.75rem);
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+}
+
+.site-header-consistent .nav-links {
+  justify-content: center;
+}
+
+.main-content {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 2rem clamp(1rem, 3.5vw, 2.75rem) 4.5rem;
+}
+
+.footer-inner {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3.5vw, 2.75rem);
+}
+
+.container-narrow,
+.setup-wizard {
+  width: 100%;
+  max-width: 920px;
+  margin-inline: auto;
+}
+
+/* Home Landing Page — Fill Desktop Width Balanced & Edge-to-Edge */
+.home-landing {
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+}
+
+.home-above-fold {
+  width: 100%;
+  min-height: calc(100dvh - 110px);
+  justify-content: space-evenly;
+  padding-block: 1rem 1.5rem;
+  gap: 1.5rem;
+}
+
+.home-countdown {
+  width: min(100%, 580px);
+}
+
+.home-start-card {
+  width: min(100%, 560px);
+  padding: 2.5rem clamp(1.5rem, 4vw, 3rem) 2rem;
+}
+
+.home-hero-copy {
+  max-width: 500px;
+  font-size: 0.94rem;
+}
+
+.home-start-form > input[type='text'],
+.home-start-button {
+  width: min(100%, 380px);
+  min-height: 46px;
+}
+
+.home-exchange-options {
+  position: static;
+  margin-top: 0.75rem;
+  text-align: center;
+  font-size: 0.72rem;
+  color: #7c7569;
+}
+
+.home-exchange-options .home-organiser-option {
+  position: static;
+  margin: 0.45rem auto 0;
+  justify-content: center;
+  box-shadow: none;
+  background: #faf6ee;
+}
+
+.home-hero-section {
+  width: 100%;
+  min-height: 390px;
+}
+
+.home-feature-section {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+}
+
+.home-feature-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.home-feature-card {
+  padding: 1.25rem 1.4rem;
+  gap: 1rem;
+  min-height: 108px;
+}
+
+.home-feature-copy h3 {
+  font-size: 0.98rem;
+}
+
+.home-feature-copy p {
+  font-size: 0.82rem;
+}
+
+.home-how-section,
+.home-budget-section,
+.home-faq-section,
+.home-footer {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+}
+
+/* Spread decorative doodles comfortably across wider desktop screens */
+.home-doodle-gift-top-left {
+  left: 14%;
+}
+
+.home-doodle-snow-left {
+  left: 5%;
+}
+
+.home-doodle-sparkle-left {
+  left: 13%;
+}
+
+.home-doodle-gift-bottom-left {
+  left: 4%;
+}
+
+.home-doodle-pine-left {
+  left: 12%;
+}
+
+.home-doodle-snow-gold-left {
+  left: 8%;
+}
+
+.home-doodle-santa-hat {
+  right: 12%;
+}
+
+.home-doodle-pine-right {
+  right: 5%;
+}
+
+.home-doodle-sparkle-right {
+  right: 17%;
+}
+
+.home-doodle-envelope {
+  right: 7%;
+}
+
+.home-doodle-gift-green {
+  right: 14%;
+}
+
+.home-doodle-snow-right {
+  right: 4%;
+}
+
+/* Dashboard, Reveal & Gift Finder use full width comfortably */
+.gift-finder-page,
+.reveal-page {
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 780px) {
+  .home-feature-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .home-hero-section {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 1100px) {
+  .site-header .nav-inner,
+  .site-header-consistent .nav-inner,
+  .site-header-consistent.site-header-public .nav-inner,
+  .app-shell-home .site-header-consistent .nav-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.gift-event-select .select,
+.gift-price-select,
+.gift-sort-select {
+  padding-inline: 0.9rem 2rem;
+  min-height: 40px;
+}
+
+/* =====================================================================
+   Balanced Modern Navbar / Header Sizing & Visual Polish
+   ===================================================================== */
+
+.site-header .nav-inner,
+.site-header-consistent .nav-inner,
+.site-header-consistent.site-header-public .nav-inner,
+.app-shell-home .site-header-consistent .nav-inner {
+  min-height: 80px;
+  padding-block: 0.65rem;
+  gap: 1.5rem;
+}
+
+.site-header-consistent .brand-link {
+  gap: 0.65rem;
+}
+
+.site-header-consistent .brand-mark,
+.site-header-consistent.site-header-public .brand-mark {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+}
+
+.site-header-consistent .brand-title,
+.site-header-consistent.site-header-public .brand-title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.site-header-consistent .nav-links,
+.site-header-consistent:not(.site-header-public) .nav-links,
+.site-header-consistent.site-header-public .nav-links {
+  gap: 0.55rem;
+}
+
+.site-header-consistent.site-header-public .nav-links {
+  gap: 1.65rem;
+}
+
+.site-header-consistent .nav-link,
+.site-header-consistent:not(.site-header-public) .nav-link,
+.site-header-consistent.site-header-public .nav-link {
+  min-height: 40px;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.65rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.site-header-consistent .nav-link[aria-current='page'] {
+  background: rgba(184, 37, 47, 0.08);
+  color: #a81c28;
+  font-weight: 700;
+}
+
+.site-header-consistent .nav-actions {
+  gap: 0.65rem;
+}
+
+.site-header-consistent .nav-snow-toggle {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+}
+
+.site-header-consistent .nav-user-chip {
+  min-height: 40px;
+  padding: 0.25rem 0.85rem 0.25rem 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 650;
+  gap: 0.5rem;
+}
+
+.site-header-consistent .nav-user-chip .avatar-dot {
+  width: 28px;
+  height: 28px;
+  font-size: 0.78rem;
+}
+
+.site-header-consistent .nav-actions .btn-secondary:not(.mobile-menu-btn),
+.site-header-consistent.site-header-public .nav-public-login,
+.site-header-consistent.site-header-public .nav-public-auth .btn-primary {
+  min-height: 40px;
+  padding: 0.5rem 1.05rem;
+  border-radius: 0.6rem;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+@media (max-width: 1100px) {
+  .site-header .nav-inner,
+  .site-header-consistent .nav-inner,
+  .site-header-consistent.site-header-public .nav-inner,
+  .app-shell-home .site-header-consistent .nav-inner {
+    min-height: 68px;
+  }
+}
+
+@media (max-width: 560px) {
+  .site-header-consistent .brand-mark,
+  .site-header-consistent.site-header-public .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .site-header-consistent .brand-title,
+  .site-header-consistent.site-header-public .brand-title {
+    font-size: 0.98rem;
+  }
+}
+
+/* =====================================================================
+   Scoped Light & Dark Christmas Themes
+   Applies ONLY to: Dashboard, Create, Join, Wishlist, Gift Finder
+   ===================================================================== */
+
+.app-shell[data-christmas-theme] {
+  min-height: 100vh;
+  background-attachment: fixed;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.app-shell[data-christmas-theme] .site-header,
+.app-shell[data-christmas-theme] .site-footer,
+.app-shell[data-christmas-theme] .card,
+.app-shell[data-christmas-theme] .journey-step,
+.app-shell[data-christmas-theme] .countdown-box,
+.app-shell[data-christmas-theme] .gift-custom-panel,
+.app-shell[data-christmas-theme] .gift-filter-panel,
+.app-shell[data-christmas-theme] .gift-product-card,
+.app-shell[data-christmas-theme] .input,
+.app-shell[data-christmas-theme] .select,
+.app-shell[data-christmas-theme] .textarea {
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+/* Light Christmas Theme (Default) */
+.app-shell[data-christmas-theme='light'] {
+  background:
+    radial-gradient(circle at 4% 10%, rgba(235, 194, 109, 0.2), transparent 22%),
+    radial-gradient(circle at 96% 8%, rgba(45, 114, 83, 0.12), transparent 24%),
+    radial-gradient(circle at 3% 92%, rgba(45, 114, 83, 0.11), transparent 24%),
+    radial-gradient(circle at 97% 90%, rgba(196, 58, 72, 0.1), transparent 22%),
+    linear-gradient(155deg, #fffdf8 0%, #fbf6ea 54%, #f7f0e0 100%);
+  background-attachment: fixed;
+}
+
+.app-shell[data-christmas-theme='light'] .snowflake {
+  color: rgba(196, 152, 64, 0.34);
+}
+
+.app-shell[data-christmas-theme='light'] .snowflake:nth-child(2n) {
+  color: rgba(45, 114, 83, 0.26);
+}
+
+.app-shell[data-christmas-theme='light'] .snowflake:nth-child(3n) {
+  color: rgba(184, 58, 74, 0.22);
+}
+
+/* Snowflake Toggle Button Active State */
+.nav-snow-toggle {
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+}
+
+.nav-snow-toggle:hover {
+  transform: scale(1.06);
+}
+
+.nav-snow-toggle.is-dark-active,
+.site-header-consistent .nav-snow-toggle.is-dark-active {
+  background: #0d2b21;
+  border-color: #d4ab55;
+  color: #f6d586;
+  box-shadow: 0 0 0 2px rgba(212, 171, 85, 0.22), 0 6px 14px -6px rgba(0, 0, 0, 0.45);
+}
+
+.nav-snow-toggle.is-dark-active:hover,
+.site-header-consistent .nav-snow-toggle.is-dark-active:hover {
+  background: #144032;
+  color: #ffe39e;
+  border-color: #f0c969;
+}
+
+/* Dark Christmas Theme */
+.app-shell[data-christmas-theme='dark'] {
+  --text-snow: #f6f1e4;
+  --text-mist: #cbe0d4;
+  --text-muted: #9eb9ab;
+  --surface-card: #12362a;
+  --surface-card-strong: #154032;
+  --border-subtle: rgba(229, 193, 108, 0.24);
+  --shadow-card: 0 18px 42px -20px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.28);
+
+  color: #f6f1e4;
+  background:
+    radial-gradient(circle at 5% 8%, rgba(245, 206, 114, 0.2), transparent 22%),
+    radial-gradient(circle at 95% 14%, rgba(245, 206, 114, 0.16), transparent 24%),
+    radial-gradient(circle at 8% 88%, rgba(220, 72, 88, 0.14), transparent 22%),
+    radial-gradient(circle at 92% 92%, rgba(245, 206, 114, 0.15), transparent 24%),
+    linear-gradient(155deg, #0b241c 0%, #0f3327 55%, #0a2019 100%);
+  background-attachment: fixed;
+}
+
+.app-shell[data-christmas-theme='dark'] .snowflake {
+  color: rgba(255, 252, 240, 0.62);
+}
+
+.app-shell[data-christmas-theme='dark'] .snowflake:nth-child(2n) {
+  color: rgba(245, 210, 128, 0.48);
+}
+
+.app-shell[data-christmas-theme='dark'] .snowflake:nth-child(3n) {
+  color: rgba(255, 255, 255, 0.44);
+}
+
+.app-shell[data-christmas-theme='dark'] .site-header,
+.app-shell[data-christmas-theme='dark'] .site-header-consistent {
+  background: rgba(11, 34, 26, 0.94);
+  border-bottom: 1px solid rgba(229, 193, 108, 0.25);
+  box-shadow: 0 8px 24px -16px rgba(0, 0, 0, 0.65);
+}
+
+.app-shell[data-christmas-theme='dark'] .site-header-consistent .brand-title {
+  color: #f8edd2;
+}
+
+.app-shell[data-christmas-theme='dark'] .site-header-consistent .nav-link {
+  color: #d0e3d8;
+}
+
+.app-shell[data-christmas-theme='dark'] .site-header-consistent .nav-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffe39e;
+}
+
+.app-shell[data-christmas-theme='dark'] .site-header-consistent .nav-link[aria-current='page'] {
+  background: rgba(229, 193, 108, 0.16);
+  color: #f8d98c;
+}
+
+.app-shell[data-christmas-theme='dark'] .site-header-consistent .nav-user-chip,
+.app-shell[data-christmas-theme='dark'] .site-header-consistent .nav-actions .btn-secondary:not(.mobile-menu-btn),
+.app-shell[data-christmas-theme='dark'] .site-header-consistent .mobile-menu-btn {
+  background: #143c2e;
+  border-color: rgba(229, 193, 108, 0.34);
+  color: #f6f1e4;
+}
+
+.app-shell[data-christmas-theme='dark'] h1,
+.app-shell[data-christmas-theme='dark'] h2,
+.app-shell[data-christmas-theme='dark'] h3,
+.app-shell[data-christmas-theme='dark'] h4,
+.app-shell[data-christmas-theme='dark'] strong {
+  color: #fbf5e6;
+}
+
+.app-shell[data-christmas-theme='dark'] p {
+  color: #cce0d5;
+}
+
+.app-shell[data-christmas-theme='dark'] .card,
+.app-shell[data-christmas-theme='dark'] .card-highlight,
+.app-shell[data-christmas-theme='dark'] .countdown-box,
+.app-shell[data-christmas-theme='dark'] .setup-card,
+.app-shell[data-christmas-theme='dark'] .journey-step,
+.app-shell[data-christmas-theme='dark'] .gift-custom-panel,
+.app-shell[data-christmas-theme='dark'] .gift-filter-panel,
+.app-shell[data-christmas-theme='dark'] .gift-product-card,
+.app-shell[data-christmas-theme='dark'] .gift-empty-state {
+  background: linear-gradient(155deg, rgba(19, 57, 44, 0.96), rgba(14, 43, 33, 0.96));
+  border-color: rgba(229, 193, 108, 0.24);
+  color: #f6f1e4;
+  box-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.6);
+}
+
+.app-shell[data-christmas-theme='dark'] .journey-step[data-done='true'] {
+  background: linear-gradient(135deg, #164937, #11382b);
+  border-color: rgba(94, 234, 212, 0.35);
+}
+
+.app-shell[data-christmas-theme='dark'] .countdown-unit {
+  background: #0d2b21;
+  border-color: rgba(229, 193, 108, 0.25);
+}
+
+.app-shell[data-christmas-theme='dark'] .countdown-num {
+  color: #f6d586;
+}
+
+.app-shell[data-christmas-theme='dark'] .chip,
+.app-shell[data-christmas-theme='dark'] .gift-signal-chip,
+.app-shell[data-christmas-theme='dark'] .gift-match-chip {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(229, 193, 108, 0.24);
+  color: #eef4ef;
+}
+
+.app-shell[data-christmas-theme='dark'] .mono-code {
+  background: rgba(229, 193, 108, 0.14);
+  border-color: rgba(229, 193, 108, 0.45);
+  color: #f8d98c;
+}
+
+.app-shell[data-christmas-theme='dark'] .input,
+.app-shell[data-christmas-theme='dark'] .select,
+.app-shell[data-christmas-theme='dark'] .textarea,
+.app-shell[data-christmas-theme='dark'] .gift-search,
+.app-shell[data-christmas-theme='dark'] .gift-price-select,
+.app-shell[data-christmas-theme='dark'] .gift-sort-select,
+.app-shell[data-christmas-theme='dark'] .gift-active-chip,
+.app-shell[data-christmas-theme='dark'] .gift-copy-btn,
+.app-shell[data-christmas-theme='dark'] .gift-shortlist-btn {
+  background: #0d2c22;
+  border-color: rgba(229, 193, 108, 0.28);
+  color: #f6f1e4;
+}
+
+.app-shell[data-christmas-theme='dark'] .gift-search input {
+  color: #f6f1e4;
+}
+
+.app-shell[data-christmas-theme='dark'] .input::placeholder,
+.app-shell[data-christmas-theme='dark'] .textarea::placeholder,
+.app-shell[data-christmas-theme='dark'] .gift-search input::placeholder {
+  color: #96b2a3;
+}
+
+.app-shell[data-christmas-theme='dark'] .fieldset-box,
+.app-shell[data-christmas-theme='dark'] .chat-surface,
+.app-shell[data-christmas-theme='dark'] .gift-eco-control,
+.app-shell[data-christmas-theme='dark'] .gift-tabs {
+  background: rgba(11, 34, 26, 0.72);
+  border-color: rgba(229, 193, 108, 0.22);
+}
+
+.app-shell[data-christmas-theme='dark'] .gift-tab-btn {
+  color: #b7cfc2;
+}
+
+.app-shell[data-christmas-theme='dark'] .gift-tab-btn.is-active {
+  background: #1a4b3a;
+  color: #f8e3a8;
+}
+
+.app-shell[data-christmas-theme='dark'] .gift-price-bold {
+  color: #f8d98c;
+}
+
+.app-shell[data-christmas-theme='dark'] .gift-brand-sub,
+.app-shell[data-christmas-theme='dark'] .gift-product-reason,
+.app-shell[data-christmas-theme='dark'] .gift-product-budget-note {
+  color: #bcd3c6;
+}
+
+.app-shell[data-christmas-theme='dark'] .gift-product-footer {
+  border-top-color: rgba(229, 193, 108, 0.16);
+}
+
+.app-shell[data-christmas-theme='dark'] .gift-retailer-link {
+  background: rgba(229, 193, 108, 0.14);
+  border-color: rgba(229, 193, 108, 0.34);
+  color: #f8e3a8;
+}
+
+.app-shell[data-christmas-theme='dark'] .gift-retailer-link:hover {
+  background: #d4ab55;
+  color: #0b241c;
+}
+
+.app-shell[data-christmas-theme='dark'] .gift-filter-count-btn {
+  background: rgba(229, 193, 108, 0.14);
+  border-color: rgba(229, 193, 108, 0.42);
+  color: #f8e3a8;
+}
+
+.app-shell[data-christmas-theme='dark'] .status-banner.info {
+  background: rgba(22, 72, 56, 0.85);
+  border-color: rgba(229, 193, 108, 0.3);
+  color: #ebf3ee;
+}
+
+.app-shell[data-christmas-theme='dark'] .site-footer {
+  background: rgba(10, 30, 23, 0.96);
+  border-top: 1px solid rgba(229, 193, 108, 0.22);
+  color: #b7cfc2;
+}
+
+.app-shell[data-christmas-theme='dark'] .footer-links a {
+  color: #d0e3d8;
+}
+
+.app-shell[data-christmas-theme='dark'] .footer-links a:hover {
+  color: #f8d98c;
+}
+
+.app-shell[data-christmas-theme='dark'] .festive-dialog {
+  background: #103227;
+  border-color: rgba(229, 193, 108, 0.32);
+  color: #f6f1e4;
+}

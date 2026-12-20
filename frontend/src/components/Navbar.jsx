@@ -31,14 +31,20 @@ const PUBLIC_NAV_ITEMS = [
   { to: '/#faq', label: 'FAQ' },
 ];
 
-export default function Navbar({ user, snowRunning, onToggleSnow }) {
+export default function Navbar({
+  user,
+  snowRunning,
+  onToggleSnow,
+  christmasTheme = 'light',
+  isThemeableRoute = false,
+  onToggleTheme,
+}) {
   const navigate = useNavigate();
-  const { pathname, search } = useLocation();
+  const { search } = useLocation();
   const drawerRef = useRef(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const isHomeRoute = pathname === '/';
   const isPublicHeader = !user;
-  const showHomeLinks = isHomeRoute || isPublicHeader;
+  const isDarkTheme = isThemeableRoute && christmasTheme === 'dark';
   const includeSelf = new URLSearchParams(search).get('includeSelf');
   const createDestination = includeSelf === 'false' ? '/create?includeSelf=false' : '/create';
 
@@ -55,15 +61,15 @@ export default function Navbar({ user, snowRunning, onToggleSnow }) {
   const handleLogout = async () => {
     await signOut();
     setDrawerOpen(false);
-    navigate('/login');
+    navigate('/', { replace: true });
   };
 
   return (
-    <header className={`site-header site-header-consistent${showHomeLinks ? ' site-header-public' : ''}`}>
+    <header className={`site-header site-header-consistent${isPublicHeader ? ' site-header-public' : ''}`}>
       <div className="nav-inner">
-        <Link to="/" className="brand-link">
+        <Link to={user ? '/dashboard' : '/'} className="brand-link">
           <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
               <rect x="4" y="11" width="20" height="13" rx="3" fill="#ebd39f" stroke="#996e3b" strokeWidth="1.6" />
               <rect x="3" y="8" width="22" height="5" rx="2" fill="#f5e3b9" stroke="#996e3b" strokeWidth="1.6" />
               <rect x="12" y="8" width="4" height="16" fill="#c72c38" />
@@ -80,7 +86,7 @@ export default function Navbar({ user, snowRunning, onToggleSnow }) {
 
         <nav aria-label="Main navigation">
           <ul className="nav-links">
-            {showHomeLinks
+            {isPublicHeader
               ? PUBLIC_NAV_ITEMS.map(({ to, label }) => (
                   <li key={to}>
                     <Link to={to} className="nav-link">{label}</Link>
@@ -97,17 +103,40 @@ export default function Navbar({ user, snowRunning, onToggleSnow }) {
         </nav>
 
         <div className="nav-actions">
-          {!showHomeLinks && (
+          {!isPublicHeader && (
             <button
               type="button"
-              className="btn btn-ghost btn-sm nav-snow-toggle"
-              onClick={onToggleSnow}
-              aria-label={snowRunning ? 'Pause background snowfall' : 'Play background snowfall'}
-              title={snowRunning ? 'Pause snowfall' : 'Play snowfall'}
+              className={`btn btn-ghost btn-sm nav-snow-toggle${isDarkTheme ? ' is-dark-active' : ''}`}
+              onClick={isThemeableRoute ? onToggleTheme : onToggleSnow}
+              aria-pressed={isThemeableRoute ? isDarkTheme : snowRunning}
+              aria-label={
+                isThemeableRoute
+                  ? isDarkTheme
+                    ? 'Switch to Light Christmas Theme'
+                    : 'Switch to Dark Christmas Theme'
+                  : snowRunning
+                    ? 'Pause background snowfall'
+                    : 'Play background snowfall'
+              }
+              title={
+                isThemeableRoute
+                  ? isDarkTheme
+                    ? 'Switch to Light Christmas Theme'
+                    : 'Switch to Dark Christmas Theme'
+                  : snowRunning
+                    ? 'Pause snowfall'
+                    : 'Play snowfall'
+              }
             >
-              <Snowflake size={15} aria-hidden="true" />
+              <Snowflake size={17} aria-hidden="true" />
               <span className="visually-hidden">
-                {snowRunning ? 'Pause snowfall' : 'Play snowfall'}
+                {isThemeableRoute
+                  ? isDarkTheme
+                    ? 'Switch to Light Christmas Theme'
+                    : 'Switch to Dark Christmas Theme'
+                  : snowRunning
+                    ? 'Pause snowfall'
+                    : 'Play snowfall'}
               </span>
             </button>
           )}
@@ -120,11 +149,6 @@ export default function Navbar({ user, snowRunning, onToggleSnow }) {
               </div>
             ) : user ? (
               <>
-                {isHomeRoute && (
-                  <Link to="/dashboard" className="nav-public-login">
-                    Dashboard
-                  </Link>
-                )}
                 <span className="chip nav-user-chip" title={`Signed in as ${user.email}`}>
                   <span className="avatar-dot" aria-hidden="true">
                     {user.name.charAt(0).toUpperCase()}
@@ -132,7 +156,7 @@ export default function Navbar({ user, snowRunning, onToggleSnow }) {
                   <span>{user.name}</span>
                 </span>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout}>
-                  <LogOut size={15} aria-hidden="true" />
+                  <LogOut size={16} aria-hidden="true" />
                   <span>Logout</span>
                 </button>
               </>
@@ -187,7 +211,7 @@ export default function Navbar({ user, snowRunning, onToggleSnow }) {
               gap: '0.4rem',
             }}
           >
-            {showHomeLinks
+            {isPublicHeader
               ? PUBLIC_NAV_ITEMS.map(({ to, label }) => (
                   <li key={to}>
                     <Link
@@ -199,31 +223,18 @@ export default function Navbar({ user, snowRunning, onToggleSnow }) {
                     </Link>
                   </li>
                 ))
-              : (
-                  <>
-                    <li>
-                      <NavLink
-                        to="/"
-                        className="nav-link"
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        Home
-                      </NavLink>
-                    </li>
-                    {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-                      <li key={to}>
-                        <NavLink
-                          to={to === '/create' ? createDestination : to}
-                          className="nav-link"
-                          onClick={() => setDrawerOpen(false)}
-                        >
-                          <Icon size={16} aria-hidden="true" />
-                          <span>{label}</span>
-                        </NavLink>
-                      </li>
-                    ))}
-                  </>
-                )}
+              : NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+                  <li key={to}>
+                    <NavLink
+                      to={to === '/create' ? createDestination : to}
+                      className="nav-link"
+                      onClick={() => setDrawerOpen(false)}
+                    >
+                      <Icon size={17} aria-hidden="true" />
+                      <span>{label}</span>
+                    </NavLink>
+                  </li>
+                ))}
           </ul>
         </nav>
 

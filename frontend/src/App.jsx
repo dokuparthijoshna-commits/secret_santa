@@ -43,11 +43,51 @@ function ScrollToTop() {
   return null;
 }
 
+function RequireAuth({ user, children }) {
+  const location = useLocation();
+  if (!user) {
+    const next = `${location.pathname}${location.search}`;
+    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+  }
+  return children;
+}
+
+const THEME_STORAGE_KEY = 'sss_christmas_theme_v1';
+const THEMEABLE_ROUTES = new Set([
+  '/dashboard',
+  '/create',
+  '/join',
+  '/wishlist',
+  '/recommendations',
+]);
+
+function readInitialTheme() {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
 export default function App() {
   const { pathname } = useLocation();
   const isLoginRoute = pathname === '/login';
+  const isThemeableRoute = THEMEABLE_ROUTES.has(pathname);
   const [user, setUser] = useState(() => getCurrentUser());
   const [snowRunning, setSnowRunning] = useState(true);
+  const [christmasTheme, setChristmasTheme] = useState(readInitialTheme);
+
+  const toggleChristmasTheme = () => {
+    setChristmasTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // ignore storage restrictions
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     const syncAuth = () => setUser(getCurrentUser());
@@ -63,7 +103,10 @@ export default function App() {
   }, []);
 
   return (
-    <div className={`app-shell${pathname === '/' ? ' app-shell-home' : ''}${pathname === '/reveal' ? ' app-shell-reveal' : ''}`}>
+    <div
+      className={`app-shell${pathname === '/' ? ' app-shell-home' : ''}${pathname === '/reveal' ? ' app-shell-reveal' : ''}`}
+      data-christmas-theme={isThemeableRoute ? christmasTheme : undefined}
+    >
       <ScrollToTop />
       <div className="snow-layer" data-running={snowRunning ? 'true' : 'false'} aria-hidden="true">
         {SNOWFLAKES.map((flake, idx) => (
@@ -89,20 +132,61 @@ export default function App() {
           user={user}
           snowRunning={snowRunning}
           onToggleSnow={() => setSnowRunning((prev) => !prev)}
+          christmasTheme={christmasTheme}
+          isThemeableRoute={isThemeableRoute}
+          onToggleTheme={toggleChristmasTheme}
         />
       )}
 
       <main className={isLoginRoute ? 'main-content-full' : 'main-content'}>
         <Routes>
-          <Route path="/" element={<Home user={user} />} />
+          <Route
+            path="/"
+            element={user ? <Navigate to="/dashboard" replace /> : <Home user={null} />}
+          />
           <Route path="/login" element={<Login />} />
-          <Route path="/dashboard" element={<Dashboard user={user} />} />
-          <Route path="/create" element={<CreateGroup user={user} />} />
-          <Route path="/join" element={<JoinGroup user={user} />} />
-          <Route path="/wishlist" element={<Wishlist user={user} />} />
-          <Route path="/reveal" element={<Reveal user={user} />} />
+          <Route
+            path="/dashboard"
+            element={
+              <RequireAuth user={user}>
+                <Dashboard user={user} />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/create"
+            element={
+              <RequireAuth user={user}>
+                <CreateGroup user={user} />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/join"
+            element={
+              <RequireAuth user={user}>
+                <JoinGroup user={user} />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/wishlist"
+            element={
+              <RequireAuth user={user}>
+                <Wishlist user={user} />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/reveal"
+            element={
+              <RequireAuth user={user}>
+                <Reveal user={user} />
+              </RequireAuth>
+            }
+          />
           <Route path="/recommendations" element={<Recommendations user={user} />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to={user ? '/dashboard' : '/'} replace />} />
         </Routes>
       </main>
 

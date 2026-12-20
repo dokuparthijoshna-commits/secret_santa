@@ -301,7 +301,7 @@ export default function Recommendations({ user }) {
             <Sparkles size={14} aria-hidden="true" />
             A little more thought. A lot more magic.
           </span>
-          <h1 id="gift-finder-title">AI Gift Intelligence</h1>
+          <h1 id="gift-finder-title">Gift Recommendations</h1>
           <p>
             Find a gift that feels like them. We match their wishlist, interests, and
             no-go list with thoughtful ideas that fit your budget.

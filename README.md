@@ -6,7 +6,7 @@ A complete, privacy-first, cloud-ready Secret Santa gift exchange platform built
 
 ## Key Features
 
-1. **AI Gift Intelligence + Real Store Redirects**: Recommends gifts tailored to hobbies, desired items, favourite colour, food, dislikes, and budget—with direct external purchase links (**Amazon.in**, **Flipkart**, and **Etsy** for INR; **Amazon**, **Google Shopping**, and **Etsy** for USD/EUR/GBP). Supports optional **Amazon Bedrock** inference with automatic fallback to the local catalog when `BEDROCK_MODEL_ID` is unset or unavailable.
+1. **Gift Recommendations + Real Store Redirects**: Recommends gifts tailored to hobbies, desired items, favourite colour, food, dislikes, and budget—with direct external purchase links (**Amazon.in**, **Flipkart**, and **Etsy** for INR; **Amazon**, **Google Shopping**, and **Etsy** for USD/EUR/GBP). Supports optional **Amazon Bedrock** inference with automatic fallback to the local catalog when `BEDROCK_MODEL_ID` is unset or unavailable.
 2. **Sustainable Gift Mode**: Group-wide or per-user preferences for handmade, reusable, locally sourced, and zero-packaging gift ideas.
 3. **Privacy-First Blind Assignment Engine**: Uses cryptographically random shuffling (`crypto.randomInt`) and augmenting-path bipartite matching to guarantee zero self-assignments, unique 1-to-1 pairings, exclusion enforcement, impossible-constraint detection, and organiser-blind draws.
 4. **Late Participant Dropout & Safe Reassignment**: Organisers can remove a participant from the Dashboard (`Remove & Reopen Draw`), automatically cleaning up their exclusions, revoking their event index, clearing stale pairings/messages, and allowing a safe fresh draw.
