@@ -217,6 +217,51 @@ test('full end-to-end Secret Santa workflow with exclusion rules, privacy isolat
   );
 });
 
+test('requires invited guest slots to be claimed before drawing', async () => {
+  const hostClaims = { name: 'Host', email: 'host@example.com' };
+  const invitedClaims = { name: 'Avery', email: 'avery@example.com' };
+  const event = await execute(
+    'createEvent',
+    {
+      name: 'Join Before Draw',
+      description: '',
+      exchangeDate: '2026-12-25',
+      budget: 500,
+      currency: 'INR',
+      joinCode: 'JOIN123',
+      minParticipants: 3,
+      includeOrganizer: true,
+      participants: [
+        { id: 'guest-avery', name: 'Avery', email: '' },
+        { id: 'user-sam', name: 'Sam', email: 'sam@example.com' },
+      ],
+    },
+    'user-host',
+    hostClaims
+  ) as { id: string };
+
+  await assert.rejects(
+    execute('runBlindPreviewDraw', { eventId: event.id }, 'user-host', hostClaims),
+    /All invited participants must join before drawing/
+  );
+
+  await execute(
+    'joinEvent',
+    { joinCode: 'JOIN123', participantId: 'guest-avery' },
+    'user-avery',
+    invitedClaims
+  );
+  const audit = await execute(
+    'runBlindPreviewDraw',
+    { eventId: event.id },
+    'user-host',
+    hostClaims
+  ) as { participantCount: number; organizerBlind: boolean };
+
+  assert.equal(audit.participantCount, 3);
+  assert.equal(audit.organizerBlind, true);
+});
+
 test('detects impossible exclusion constraints and supports late participant removal', async () => {
   const hostClaims = { name: 'A', email: 'a@example.com' };
   const evt = await execute(

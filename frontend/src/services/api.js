@@ -380,6 +380,10 @@ export async function runBlindPreviewDraw(eventId, requesterId) {
   if (event.status === 'Draw Complete') {
     throw new Error('Assignments are already sealed and locked.');
   }
+  const pendingInvites = event.members.filter((member) => member.id.startsWith('guest-')).length;
+  if (pendingInvites > 0) {
+    throw new Error(`All invited participants must join before drawing (pending: ${pendingInvites}).`);
+  }
   if (event.members.length < event.minParticipants) {
     throw new Error(
       `Need at least ${event.minParticipants} participants before drawing (currently ${event.members.length}).`

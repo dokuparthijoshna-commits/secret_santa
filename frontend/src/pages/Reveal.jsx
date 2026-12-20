@@ -32,6 +32,7 @@ export default function Reveal({ user }) {
   const [events, setEvents] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState(searchParams.get('eventId') || '');
   const [assignment, setAssignment] = useState(null);
+  const [identityConfirmed, setIdentityConfirmed] = useState(false);
   const [revealed, setRevealed] = useState(false);
 
   const [messages, setMessages] = useState([]);
@@ -66,6 +67,7 @@ export default function Reveal({ user }) {
       const data = await getMyAssignment(selectedEventId, user.id);
       if (!active) return;
       setAssignment(data);
+      setIdentityConfirmed(false);
       setRevealed(false);
       if (data?.recipient) {
         const thread = await getAnonymousThread(selectedEventId, user.id, data.recipient.id);
@@ -195,17 +197,41 @@ export default function Reveal({ user }) {
         </section>
       ) : (
         <div className="reveal-dashboard-grid">
-          <AssignmentCard
-            event={assignment.event}
-            recipient={assignment.recipient}
-            revealed={revealed}
-            onToggleReveal={() => setRevealed((previous) => !previous)}
-            giftStatus={assignment.giftStatus}
-            onChangeStatus={handleStatusChange}
-            onFocusChat={handleFocusChat}
-          />
+          {!identityConfirmed ? (
+            <section className="reveal-empty-state" style={{ gridColumn: '1 / -1' }} aria-labelledby="confirm-id-heading">
+              <span className="reveal-empty-icon"><LockKeyhole size={23} aria-hidden="true" /></span>
+              <span className="reveal-panel-kicker">Private Identity Check</span>
+              <h1 id="confirm-id-heading">Confirm you are {user.name}</h1>
+              <p>
+                {assignment.event.description || 'Check the exchange details below before unwrapping your private match.'}
+              </p>
+              <div className="chip-row" style={{ justifyContent: 'center', marginBottom: '1rem' }}>
+                <span className="chip">Date: {assignment.event.exchangeDate}</span>
+                <span className="chip">
+                  Budget: {assignment.event.currency} {Number(assignment.event.budget || 0).toLocaleString()}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-gold"
+                onClick={() => setIdentityConfirmed(true)}
+              >
+                Yes, I&apos;m {user.name} — Open My Envelope
+              </button>
+            </section>
+          ) : (
+            <AssignmentCard
+              event={assignment.event}
+              recipient={assignment.recipient}
+              revealed={revealed}
+              onToggleReveal={() => setRevealed((previous) => !previous)}
+              giftStatus={assignment.giftStatus}
+              onChangeStatus={handleStatusChange}
+              onFocusChat={handleFocusChat}
+            />
+          )}
 
-          {revealed ? (
+          {identityConfirmed && revealed ? (
             <div className="reveal-side-column">
               <section className="reveal-detail-card" aria-labelledby="recipient-wishlist-heading">
                 <div className="reveal-detail-heading">

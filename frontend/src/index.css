@@ -7474,3 +7474,301 @@ dialog.festive-dialog::backdrop {
   border-color: rgba(229, 193, 108, 0.32);
   color: #f6f1e4;
 }
+
+/* =====================================================================
+   4-Step Secret Santa Generator Wizard Styles (Light & Dark Theme Ready)
+   ===================================================================== */
+
+.wizard-organizer-box {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.9rem;
+  background: rgba(248, 245, 236, 0.65);
+}
+
+.wizard-checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  color: var(--text-snow);
+  font-size: 0.9rem;
+}
+
+.wizard-checkbox-row input {
+  width: 17px;
+  height: 17px;
+  accent-color: #154c37;
+}
+
+.wizard-rows-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.wizard-participant-input-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1.2fr) minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.wizard-row-index {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(21, 76, 55, 0.1);
+  color: var(--text-snow);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.wizard-row-remove {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.55rem;
+  background: transparent;
+  color: var(--text-mist);
+  cursor: pointer;
+}
+
+.wizard-row-remove:hover:not(:disabled) {
+  border-color: #c83442;
+  color: #c83442;
+  background: rgba(200, 52, 66, 0.08);
+}
+
+.wizard-row-remove:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.wizard-accordion-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.wizard-accordion-item {
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.85rem;
+  overflow: hidden;
+  background: var(--surface-card);
+}
+
+.wizard-accordion-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border: 0;
+  background: transparent;
+  color: var(--text-snow);
+  cursor: pointer;
+  text-align: left;
+}
+
+.wizard-accordion-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.wizard-accordion-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.wizard-accordion-body {
+  padding: 0.25rem 1rem 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.wizard-checkbox-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.wizard-block-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.78rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9999px;
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-snow);
+}
+
+.wizard-block-check.is-blocked {
+  border-color: #c83442;
+  background: rgba(200, 52, 66, 0.1);
+  color: #a31b26;
+}
+
+.wizard-block-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: #b8252f;
+}
+
+.wizard-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.wizard-preset-btn {
+  padding: 0.46rem 0.9rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.65rem;
+  background: var(--surface-card);
+  color: var(--text-snow);
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.wizard-preset-btn.is-active {
+  border-color: #154c37;
+  background: #154c37;
+  color: #ffffff;
+}
+
+.wizard-generating-state {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.75rem;
+  padding: 2.5rem 1.25rem;
+}
+
+.wizard-spinner {
+  color: #b8252f;
+  animation: wizard-spin 1s linear infinite;
+}
+
+@keyframes wizard-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wizard-email-step,
+.wizard-share-screen {
+  display: grid;
+  gap: 0.95rem;
+}
+
+.wizard-share-panel {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.85rem;
+  background: rgba(248, 245, 236, 0.55);
+}
+
+.wizard-copy-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.wizard-copy-row .input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+}
+
+.wizard-personal-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.wizard-personal-link-row {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  background: var(--surface-card);
+}
+
+.wizard-personal-url {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--text-mist);
+}
+
+/* Dark Christmas Theme Overrides for Wizard */
+.app-shell[data-christmas-theme='dark'] .wizard-organizer-box,
+.app-shell[data-christmas-theme='dark'] .wizard-share-panel {
+  background: rgba(11, 34, 26, 0.72);
+}
+
+.app-shell[data-christmas-theme='dark'] .wizard-row-index {
+  background: rgba(229, 193, 108, 0.16);
+  color: #f8d98c;
+}
+
+.app-shell[data-christmas-theme='dark'] .wizard-preset-btn.is-active {
+  background: #d4ab55;
+  border-color: #d4ab55;
+  color: #0b241c;
+}
+
+.app-shell[data-christmas-theme='dark'] .wizard-block-check.is-blocked {
+  background: rgba(220, 72, 88, 0.2);
+  color: #ffd5d8;
+}
+
+@media (max-width: 680px) {
+  .wizard-participant-input-row {
+    grid-template-columns: 28px minmax(0, 1fr) 34px;
+  }
+
+  .wizard-email-optional {
+    grid-column: 2 / -1;
+  }
+
+  .wizard-copy-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wizard-personal-link-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .wizard-personal-url {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}

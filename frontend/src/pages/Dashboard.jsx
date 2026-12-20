@@ -386,6 +386,9 @@ export default function Dashboard({ user }) {
               const isOrganiser = evt.organizerId === user.id;
               const exclusionCount = (evt.exclusions || []).length;
               const isCopied = copiedCode === evt.joinCode;
+              const joinedCount = evt.members.filter((member) => !member.id.startsWith('guest-')).length;
+              const pendingInviteCount = evt.members.length - joinedCount;
+              const canDraw = joinedCount >= evt.minParticipants && pendingInviteCount === 0;
 
               return (
                 <article key={evt.id} className="card card-interactive">
@@ -424,7 +427,7 @@ export default function Dashboard({ user }) {
                     </span>
                     <span className="chip">
                       <Users size={14} aria-hidden="true" />
-                      <span>{evt.members.length}/{evt.minParticipants}+ joined</span>
+                      <span>{joinedCount}/{evt.minParticipants} joined</span>
                     </span>
                     <button
                       type="button"
@@ -447,12 +450,14 @@ export default function Dashboard({ user }) {
                     <div className="chip-row">
                       {evt.members.map((member) => {
                         const ready = Boolean(evt.wishlists?.[member.id]);
+                        const invitePending = member.id.startsWith('guest-');
                         return (
                           <span key={member.id} className="chip" style={{ fontSize: '0.78rem', padding: '0.24rem 0.45rem 0.24rem 0.3rem' }}>
                             <span className="avatar-dot" style={{ width: '20px', height: '20px', fontSize: '0.68rem' }} aria-hidden="true">
                               {member.name.charAt(0).toUpperCase()}
                             </span>
                             <span>{member.name}</span>
+                            {invitePending && <span className="badge badge-gold">Invited</span>}
                             {ready && <Check size={12} color="#0d9488" aria-label="Wishlist ready" />}
                             {isOrganiser && member.id !== user.id && (
                               <button
@@ -514,7 +519,9 @@ export default function Dashboard({ user }) {
                         <strong>Privacy Shield:</strong> {exclusionCount} exclusion rule(s) active.
                         {isDrawn
                           ? ' Full pairing list stays private—even from you as host.'
-                          : ' Draw names privately once minimum participants join.'}
+                          : pendingInviteCount > 0
+                            ? ` ${pendingInviteCount} invitee(s) still need to join before the draw.`
+                            : ' Draw names privately once the minimum participants have joined.'}
                       </div>
                     </div>
                   )}
@@ -532,7 +539,7 @@ export default function Dashboard({ user }) {
 
                     {isOrganiser && !isDrawn && (
                       <>
-                        {evt.members.length < evt.minParticipants && !isAwsBackendConfigured() && (
+                        {joinedCount < evt.minParticipants && pendingInviteCount === 0 && !isAwsBackendConfigured() && (
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
@@ -545,7 +552,7 @@ export default function Dashboard({ user }) {
                         <button
                           type="button"
                           className="btn btn-gold btn-sm"
-                          disabled={evt.members.length < evt.minParticipants}
+                          disabled={!canDraw}
                           onClick={() => handleRunBlindDraw(evt.id, evt.name)}
                         >
                           <Lock size={14} aria-hidden="true" />

@@ -1,25 +1,50 @@
-import { useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
   Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
   Gift,
   Leaf,
+  Link2,
+  Loader2,
   Lock,
   Plus,
   RefreshCw,
   ShieldAlert,
   Sparkles,
-  Trash2,
   Users,
+  X,
 } from 'lucide-react';
-import { createEvent } from '../services/api';
+import { createEvent, formatCurrency } from '../services/api';
 import { demoSignIn } from '../services/auth';
 import { isCloudAmplifyConfigured } from '../services/awsBackend.js';
 
 const STEPS = ['Participants', 'Restrictions', 'Details', 'Publish'];
+
+const EVENT_SUGGESTIONS = [
+  'Secret Santa 2026',
+  'Christmas Exchange',
+  'Office Secret Santa',
+  'New Year 2027',
+];
+
+const QUICK_DATES = [
+  { id: '2026-12-20', label: 'Dec 20, 2026' },
+  { id: '2026-12-24', label: 'Dec 24, 2026' },
+  { id: '2026-12-25', label: 'Dec 25, 2026' },
+  { id: '2027-01-01', label: 'Jan 1, 2027' },
+  { id: 'other', label: 'Other' },
+];
+
+const QUICK_BUDGETS = ['500', '1000', '2000', 'other'];
+
+const DEFAULT_CUSTOM_MESSAGE =
+  "Ho ho ho! You're invited to our Secret Santa gift exchange. Join with your link, add your wishlist & dislikes, and keep your match a secret!";
 
 function randomJoinCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -34,12 +59,8 @@ function createParticipantId() {
   return `guest-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function getDefaultExchangeDate() {
-  const now = new Date();
-  const year = now.getMonth() === 11 && now.getDate() > 25
-    ? now.getFullYear() + 1
-    : now.getFullYear();
-  return `${year}-12-25`;
+function makeBlankRow() {
+  return { id: createParticipantId(), name: '', email: '' };
 }
 
 function getLocalDate() {
@@ -49,124 +70,177 @@ function getLocalDate() {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+function isPairBlocked(exclusions, a, b) {
+  const aLow = a.toLowerCase();
+  const bLow = b.toLowerCase();
+  return exclusions.some(
+    (rule) =>
+      rule.giverName.toLowerCase() === aLow && rule.receiverName.toLowerCase() === bLow
+  );
+}
+
 export default function CreateGroup({ user }) {
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const formRef = useRef(null);
-  const includeOrganizer = searchParams.get('includeSelf') !== 'false';
+
+  const initialIncludeSelf = searchParams.get('includeSelf') !== 'false';
   const [step, setStep] = useState(0);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [exchangeDate, setExchangeDate] = useState(getDefaultExchangeDate);
+
+  // Step 1: Participants (dynamic rows)
+  const [organizerName, setOrganizerName] = useState(user?.name || '');
+  const [includeOrganizer, setIncludeOrganizer] = useState(initialIncludeSelf);
+  const [participantRows, setParticipantRows] = useState(() =>
+    initialIncludeSelf ? [makeBlankRow(), makeBlankRow()] : [makeBlankRow(), makeBlankRow(), makeBlankRow()]
+  );
+
+  // Step 2: Restrictions (bidirectional checkboxes)
+  const [restrictionsEnabled, setRestrictionsEnabled] = useState(false);
+  const [exclusions, setExclusions] = useState([]);
+  const [expandedPerson, setExpandedPerson] = useState('');
+
+  // Step 3: Details
+  const [name, setName] = useState('Secret Santa 2026');
+  const [selectedDatePreset, setSelectedDatePreset] = useState('2026-12-25');
+  const [exchangeDate, setExchangeDate] = useState('2026-12-25');
+  const [selectedBudgetPreset, setSelectedBudgetPreset] = useState('1000');
   const [budget, setBudget] = useState('1000');
   const [currency, setCurrency] = useState('INR');
   const [joinCode, setJoinCode] = useState(() => randomJoinCode());
-  const [minParticipants, setMinParticipants] = useState('3');
+  const [addCustomMessage, setAddCustomMessage] = useState(false);
+  const [description, setDescription] = useState(DEFAULT_CUSTOM_MESSAGE);
   const [sustainableDefault, setSustainableDefault] = useState(false);
-  const [participants, setParticipants] = useState([]);
-  const [participantName, setParticipantName] = useState('');
-  const [participantEmail, setParticipantEmail] = useState('');
-  const [restrictionsEnabled, setRestrictionsEnabled] = useState(false);
-  const [giverName, setGiverName] = useState('');
-  const [receiverName, setReceiverName] = useState('');
-  const [exclusions, setExclusions] = useState([]);
+
+  // Step 4: Publish -> Creating -> Share Invitations
+  const [publishPhase, setPublishPhase] = useState('review');
+  const [createdEvent, setCreatedEvent] = useState(null);
+  const [shareTab, setShareTab] = useState('universal'); // 'universal' | 'personalized'
+  const [copiedKey, setCopiedKey] = useState('');
+
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const participantNames = [
-    ...(includeOrganizer && user ? [user.name] : []),
-    ...participants.map((participant) => participant.name),
+  const validGuests = participantRows
+    .map((row) => ({
+      ...row,
+      name: row.name.trim(),
+      email: (row.email || '').trim(),
+    }))
+    .filter((row) => row.name.length > 0);
+
+  const effectiveOrganizerName = (organizerName.trim() || user?.name || 'Organizer');
+  const allParticipantNames = [
+    ...(includeOrganizer && user ? [effectiveOrganizerName] : []),
+    ...validGuests.map((guest) => guest.name),
   ];
 
-  const handleAddParticipant = () => {
-    const cleanName = participantName.trim();
-    const cleanEmail = participantEmail.trim();
-    if (!cleanName) {
-      setError('Enter a participant name first.');
-      return;
-    }
-    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setError('Enter a valid email address or leave the email field blank.');
-      return;
-    }
-    const duplicateName = participantNames.some(
-      (existingName) => existingName.toLowerCase() === cleanName.toLowerCase()
+  const handleRowChange = (id, field, value) => {
+    setParticipantRows((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, [field]: value } : row))
     );
-    const duplicateEmail =
-      cleanEmail &&
-      participants.some(
-        (participant) => participant.email?.toLowerCase() === cleanEmail.toLowerCase()
-      );
-    if (duplicateName || duplicateEmail) {
-      setError('That participant is already on the list.');
-      return;
-    }
-
-    setError('');
-    setParticipants((current) => [
-      ...current,
-      { id: createParticipantId(), name: cleanName, email: cleanEmail },
-    ]);
-    setParticipantName('');
-    setParticipantEmail('');
   };
 
-  const handleRemoveParticipant = (participantId) => {
-    const removed = participants.find((participant) => participant.id === participantId);
-    setParticipants((current) => current.filter((participant) => participant.id !== participantId));
-    if (removed) {
-      setExclusions((current) =>
-        current.filter(
+  const handleAddRow = () => {
+    setParticipantRows((prev) => [...prev, makeBlankRow()]);
+  };
+
+  const handleRemoveRow = (id) => {
+    const removed = participantRows.find((row) => row.id === id);
+    setParticipantRows((prev) => (prev.length > 1 ? prev.filter((row) => row.id !== id) : prev));
+    if (removed?.name.trim()) {
+      const removedLow = removed.name.trim().toLowerCase();
+      setExclusions((prev) =>
+        prev.filter(
           (rule) =>
-            rule.giverName.toLowerCase() !== removed.name.toLowerCase() &&
-            rule.receiverName.toLowerCase() !== removed.name.toLowerCase()
+            rule.giverName.toLowerCase() !== removedLow &&
+            rule.receiverName.toLowerCase() !== removedLow
         )
       );
     }
   };
 
-  const handleAddExclusion = () => {
-    if (!giverName || !receiverName || giverName === receiverName) {
-      setError('Choose two different participants for this restriction.');
-      return;
+  const handleToggleBidirectional = (personA, personB) => {
+    const currentlyBlocked = isPairBlocked(exclusions, personA, personB);
+    const aLow = personA.toLowerCase();
+    const bLow = personB.toLowerCase();
+    if (currentlyBlocked) {
+      setExclusions((prev) =>
+        prev.filter(
+          (rule) =>
+            !(
+              (rule.giverName.toLowerCase() === aLow && rule.receiverName.toLowerCase() === bLow) ||
+              (rule.giverName.toLowerCase() === bLow && rule.receiverName.toLowerCase() === aLow)
+            )
+        )
+      );
+    } else {
+      setExclusions((prev) => [
+        ...prev,
+        { giverId: `name-${aLow}`, giverName: personA, receiverId: `name-${bLow}`, receiverName: personB },
+        { giverId: `name-${bLow}`, giverName: personB, receiverId: `name-${aLow}`, receiverName: personA },
+      ]);
     }
-    if (
-      exclusions.some(
-        (rule) =>
-          rule.giverName === giverName && rule.receiverName === receiverName
-      )
-    ) {
-      setError('That restriction has already been added.');
-      return;
+  };
+
+  const getRestrictionCountFor = (personName) => {
+    const pLow = personName.toLowerCase();
+    return exclusions.filter((rule) => rule.giverName.toLowerCase() === pLow).length;
+  };
+
+  const handleDatePreset = (presetId) => {
+    setSelectedDatePreset(presetId);
+    if (presetId !== 'other') {
+      setExchangeDate(presetId);
     }
-    setError('');
-    setExclusions((current) => [
-      ...current,
-      {
-        giverId: `name-${giverName.toLowerCase()}`,
-        giverName,
-        receiverId: `name-${receiverName.toLowerCase()}`,
-        receiverName,
-      },
-    ]);
-    setGiverName('');
-    setReceiverName('');
+  };
+
+  const handleBudgetPreset = (preset) => {
+    setSelectedBudgetPreset(preset);
+    if (preset !== 'other') {
+      setBudget(preset);
+    }
   };
 
   const handleContinue = () => {
     setError('');
     if (step === 0) {
-      const count = participants.length + (includeOrganizer && user ? 1 : 0);
-      if (count < 3) {
-        setError('Add at least three participants to make a Secret Santa draw.');
+      if (includeOrganizer && !effectiveOrganizerName) {
+        setError("Enter your name first or uncheck 'Include me'.");
+        return;
+      }
+      if (allParticipantNames.length < 3) {
+        setError('Add at least 3 participants total (including yourself if checked) to continue.');
+        return;
+      }
+      const uniqueNames = new Set(allParticipantNames.map((n) => n.toLowerCase()));
+      if (uniqueNames.size !== allParticipantNames.length) {
+        setError('Each participant needs a unique name.');
+        return;
+      }
+      if (validGuests.some((g) => g.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g.email))) {
+        setError('Enter a valid email address for each participant or leave it blank.');
+        return;
+      }
+      if (!expandedPerson && allParticipantNames.length > 0) {
+        setExpandedPerson(allParticipantNames[0]);
+      }
+    }
+    if (step === 2) {
+      if (!name.trim()) {
+        setError('Please enter an event name.');
+        return;
+      }
+      if (!exchangeDate) {
+        setError('Please choose an exchange date.');
+        return;
+      }
+      if (!Number.isFinite(Number(budget)) || Number(budget) <= 0) {
+        setError('Please enter a valid gift budget.');
         return;
       }
     }
-    if (step === 2 && !formRef.current.reportValidity()) return;
     setStep((current) => Math.min(current + 1, STEPS.length - 1));
   };
 
-  const handleSubmit = async (event) => {
+  const handlePublish = async (event) => {
     event.preventDefault();
     if (step < STEPS.length - 1) {
       handleContinue();
@@ -177,30 +251,49 @@ export default function CreateGroup({ user }) {
       setError('Please sign in first before creating an event.');
       return;
     }
+
     setBusy(true);
+    setPublishPhase('generating');
+
     try {
       const created = await createEvent(
         {
-          name,
-          description,
+          name: name.trim(),
+          description: addCustomMessage ? description.trim() : DEFAULT_CUSTOM_MESSAGE,
           exchangeDate,
-          budget,
+          budget: Number(budget),
           currency,
           joinCode,
-          minParticipants,
+          minParticipants: Math.max(3, allParticipantNames.length),
           sustainableDefault,
-          participants,
+          participants: validGuests,
           includeOrganizer,
           exclusions: restrictionsEnabled ? exclusions : [],
         },
-        user
+        { ...user, name: effectiveOrganizerName }
       );
-      navigate(`/dashboard?eventId=${encodeURIComponent(created.id)}`);
+
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      setCreatedEvent(created);
+      setPublishPhase('share');
     } catch (submitError) {
-      setError(submitError.message);
+      setPublishPhase('review');
+      setError(submitError instanceof Error ? submitError.message : 'Could not publish event.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleCopy = async (key, text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      setError('Clipboard access is unavailable. Copy the invitation link manually.');
+      return;
+    }
+    setError('');
+    setCopiedKey(key);
+    window.setTimeout(() => setCopiedKey(''), 1800);
   };
 
   if (!user) {
@@ -222,15 +315,21 @@ export default function CreateGroup({ user }) {
     );
   }
 
+  const universalLink = createdEvent
+    ? `${window.location.origin}/join?code=${encodeURIComponent(createdEvent.joinCode)}`
+    : '';
+  const invitedMembers = createdEvent?.members.filter((member) => member.id.startsWith('guest-')) || [];
+  const uniquePairRestrictions = restrictionsEnabled ? Math.floor(exclusions.length / 2) : 0;
+
   return (
     <div className="setup-wizard">
       <div className="setup-heading">
         <span className="badge badge-gold">
           <Gift size={14} aria-hidden="true" />
-          Your Secret Santa
+          Secret Santa Generator
         </span>
         <h1>Set up your draw</h1>
-        <p>Four quick steps to get your gift exchange ready.</p>
+        <p>Four quick steps to generate private Secret Santa matches and share invites.</p>
       </div>
 
       <ol className="setup-progress" aria-label="Secret Santa setup progress">
@@ -239,11 +338,15 @@ export default function CreateGroup({ user }) {
             key={label}
             className="setup-progress-step"
             data-current={step === index}
-            data-complete={step > index}
+            data-complete={step > index || (index === 3 && publishPhase === 'share')}
             aria-current={step === index ? 'step' : undefined}
           >
             <span className="setup-progress-marker">
-              {step > index ? <Check size={15} aria-hidden="true" /> : index + 1}
+              {step > index || (index === 3 && publishPhase === 'share') ? (
+                <Check size={15} aria-hidden="true" />
+              ) : (
+                index + 1
+              )}
             </span>
             <span className="setup-progress-label">{label}</span>
           </li>
@@ -252,7 +355,10 @@ export default function CreateGroup({ user }) {
 
       <div className="status-banner info setup-privacy">
         <Lock size={17} aria-hidden="true" />
-        <span>Your draw stays private. The organiser can never see everyone&apos;s matches.</span>
+        <span>
+          <strong>Privacy Shield active:</strong> The organiser can never see the full pairing list.
+          Matches remain sealed in DynamoDB until each participant reveals their own.
+        </span>
       </div>
 
       {error && (
@@ -261,94 +367,99 @@ export default function CreateGroup({ user }) {
         </div>
       )}
 
-      <form ref={formRef} className="card setup-card" onSubmit={handleSubmit}>
+      <form className="card setup-card" onSubmit={handlePublish}>
+        {/* STEP 1: PARTICIPANTS */}
         <fieldset className="setup-stage" hidden={step !== 0} disabled={step !== 0}>
           <div className="setup-stage-heading">
             <span className="setup-eyebrow">Step 1 of 4</span>
-            <h2>Who&apos;s joining the draw?</h2>
-            <p>Add the people taking part. You need at least three participants.</p>
+            <h2>Who are you drawing names with?</h2>
+            <p>Enter your name and add the friends taking part (minimum 3 participants).</p>
           </div>
 
-          {includeOrganizer && (
-            <div className="participant-row participant-organizer">
-              <span className="avatar-dot">{user.name.charAt(0).toUpperCase()}</span>
-              <span className="participant-row-name">{user.name}</span>
-              <span className="badge badge-emerald">Organizer</span>
-            </div>
-          )}
-
-          {!includeOrganizer && (
-            <p className="field-hint">You&apos;re organizing this exchange but won&apos;t be included in the draw.</p>
-          )}
-
-          <div className="grid-2 participant-entry">
+          <div className="wizard-organizer-box">
             <div className="field">
-              <label htmlFor="participant-name" className="field-label">Participant name</label>
+              <label htmlFor="organizer-display-name" className="field-label">
+                What&apos;s your name?
+              </label>
               <input
-                id="participant-name"
+                id="organizer-display-name"
+                type="text"
                 className="input"
-                value={participantName}
-                onChange={(event) => setParticipantName(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    handleAddParticipant();
-                  }
-                }}
-                placeholder="e.g., Alex"
+                value={organizerName}
+                onChange={(event) => setOrganizerName(event.target.value)}
+                placeholder="Your name"
               />
             </div>
-            <div className="field">
-              <label htmlFor="participant-email" className="field-label">Email <span className="field-hint">(optional)</span></label>
+
+            <label className="wizard-checkbox-row">
               <input
-                id="participant-email"
-                type="email"
-                className="input"
-                value={participantEmail}
-                onChange={(event) => setParticipantEmail(event.target.value)}
-                placeholder="alex@example.com"
+                type="checkbox"
+                checked={includeOrganizer}
+                onChange={(event) => setIncludeOrganizer(event.target.checked)}
               />
-            </div>
+              <span>Include me (the organizer) in the draw</span>
+            </label>
           </div>
 
-          <button type="button" className="btn btn-secondary btn-sm" onClick={handleAddParticipant}>
-            <Plus size={16} aria-hidden="true" />
-            Add participant
-          </button>
+          <div className="wizard-rows-list" aria-label="Participant name rows">
+            {participantRows.map((row, index) => (
+              <div className="wizard-participant-input-row" key={row.id}>
+                <span className="wizard-row-index" aria-hidden="true">{index + 1}</span>
+                <input
+                  type="text"
+                  className="input"
+                  aria-label={`Participant ${index + 1} name`}
+                  placeholder={`Friend ${index + 1} name`}
+                  value={row.name}
+                  onChange={(event) => handleRowChange(row.id, 'name', event.target.value)}
+                />
+                <input
+                  type="email"
+                  className="input wizard-email-optional"
+                  aria-label={`Participant ${index + 1} email (optional)`}
+                  placeholder="Email (optional)"
+                  value={row.email}
+                  onChange={(event) => handleRowChange(row.id, 'email', event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="wizard-row-remove"
+                  aria-label={`Remove participant row ${index + 1}`}
+                  onClick={() => handleRemoveRow(row.id)}
+                  disabled={participantRows.length <= 1}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
 
-          {participants.length > 0 && (
-            <ul className="participant-list" aria-label="Added participants">
-              {participants.map((participant) => (
-                <li className="participant-row" key={participant.id}>
-                  <span className="avatar-dot">{participant.name.charAt(0).toUpperCase()}</span>
-                  <span className="participant-row-details">
-                    <span className="participant-row-name">{participant.name}</span>
-                    {participant.email && <span className="field-hint">{participant.email}</span>}
-                  </span>
-                  <button
-                    type="button"
-                    className="chip-remove"
-                    aria-label={`Remove ${participant.name}`}
-                    onClick={() => handleRemoveParticipant(participant.id)}
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="flex-between" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleAddRow}>
+              <Plus size={16} aria-hidden="true" />
+              Add name {participantRows.length + 1}
+            </button>
 
-          <p className="setup-count">
-            <Users size={15} aria-hidden="true" />
-            {participants.length + (includeOrganizer ? 1 : 0)} participant(s) added
-          </p>
+            <span className={`badge ${allParticipantNames.length >= 3 ? 'badge-emerald' : 'badge-gold'}`}>
+              <Users size={13} aria-hidden="true" />
+              <span>{allParticipantNames.length} participant(s) ready · min 3</span>
+            </span>
+          </div>
         </fieldset>
 
+        {/* STEP 2: RESTRICTIONS (BIDIRECTIONAL) */}
         <fieldset className="setup-stage" hidden={step !== 1} disabled={step !== 1}>
           <div className="setup-stage-heading">
             <span className="setup-eyebrow">Step 2 of 4</span>
             <h2>Set draw restrictions</h2>
-            <p>Keep certain people from drawing each other, such as partners or housemates.</p>
+            <p>Prevent partners, siblings, or housemates from drawing each other.</p>
+          </div>
+
+          <div className="status-banner info" style={{ padding: '0.7rem 0.95rem', fontSize: '0.86rem' }}>
+            <ShieldAlert size={17} aria-hidden="true" />
+            <span>
+              <strong>All restrictions are two-way (bidirectional)</strong> — e.g., if Rahul cannot draw Priya, Priya also cannot draw Rahul.
+            </span>
           </div>
 
           <fieldset className="restriction-choice">
@@ -373,68 +484,68 @@ export default function CreateGroup({ user }) {
           </fieldset>
 
           {restrictionsEnabled && (
-            <div className="restriction-editor">
-              <div className="grid-2">
-                <div className="field">
-                  <label htmlFor="excl-giver" className="field-label">This person</label>
-                  <select
-                    id="excl-giver"
-                    className="select"
-                    value={giverName}
-                    onChange={(event) => setGiverName(event.target.value)}
-                  >
-                    <option value="">Choose participant</option>
-                    {participantNames.map((participant) => (
-                      <option key={participant} value={participant}>{participant}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label htmlFor="excl-receiver" className="field-label">Cannot draw</label>
-                  <select
-                    id="excl-receiver"
-                    className="select"
-                    value={receiverName}
-                    onChange={(event) => setReceiverName(event.target.value)}
-                  >
-                    <option value="">Choose participant</option>
-                    {participantNames.map((participant) => (
-                      <option key={participant} value={participant}>{participant}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={handleAddExclusion}>
-                <ShieldAlert size={15} aria-hidden="true" />
-                Add restriction
-              </button>
+            <div className="wizard-accordion-list">
+              {allParticipantNames.map((person) => {
+                const count = getRestrictionCountFor(person);
+                const isOpen = expandedPerson === person;
+                const others = allParticipantNames.filter((other) => other !== person);
+                return (
+                  <div className={`wizard-accordion-item${isOpen ? ' is-open' : ''}`} key={person}>
+                    <button
+                      type="button"
+                      className="wizard-accordion-trigger"
+                      aria-expanded={isOpen}
+                      onClick={() => setExpandedPerson(isOpen ? '' : person)}
+                    >
+                      <span className="wizard-accordion-person">
+                        <span className="avatar-dot" aria-hidden="true">
+                          {person.charAt(0).toUpperCase()}
+                        </span>
+                        <strong>{person}</strong>
+                      </span>
+                      <span className="wizard-accordion-meta">
+                        <span className={`badge ${count > 0 ? 'badge-red' : 'badge-emerald'}`}>
+                          {count === 0 ? 'No Restrictions' : `${count} ${count === 1 ? 'restriction' : 'restrictions'}`}
+                        </span>
+                        {isOpen ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                      </span>
+                    </button>
 
-              {exclusions.length > 0 && (
-                <ul className="restriction-list">
-                  {exclusions.map((rule, index) => (
-                    <li key={`${rule.giverName}-${rule.receiverName}-${index}`}>
-                      <span><strong>{rule.giverName}</strong> cannot draw <strong>{rule.receiverName}</strong></span>
-                      <button
-                        type="button"
-                        className="chip-remove"
-                        aria-label={`Remove restriction: ${rule.giverName} cannot draw ${rule.receiverName}`}
-                        onClick={() => setExclusions((current) => current.filter((_, i) => i !== index))}
-                      >
-                        <Trash2 size={15} aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                    {isOpen && (
+                      <div className="wizard-accordion-body">
+                        <span className="field-hint" style={{ display: 'block', marginBottom: '0.55rem' }}>
+                          {person} cannot draw:
+                        </span>
+                        <div className="wizard-checkbox-grid">
+                          {others.map((other) => {
+                            const blocked = isPairBlocked(exclusions, person, other);
+                            return (
+                              <label key={other} className={`wizard-block-check${blocked ? ' is-blocked' : ''}`}>
+                                <input
+                                  type="checkbox"
+                                  checked={blocked}
+                                  onChange={() => handleToggleBidirectional(person, other)}
+                                />
+                                <span>{other}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </fieldset>
 
+        {/* STEP 3: DETAILS */}
         <fieldset className="setup-stage" hidden={step !== 2} disabled={step !== 2}>
           <div className="setup-stage-heading">
             <span className="setup-eyebrow">Step 3 of 4</span>
             <h2>Add the celebration details</h2>
-            <p>Give your exchange a name, date, and a comfortable gift budget.</p>
+            <p>Give your exchange a name, date, budget, and optional festive message.</p>
           </div>
 
           <div className="field">
@@ -446,74 +557,81 @@ export default function CreateGroup({ user }) {
               name="name"
               className="input"
               required
-              placeholder="e.g., The 2026 Friends Gift Swap"
+              placeholder="e.g., Secret Santa 2026"
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
+            <div className="chip-row mt-1">
+              {EVENT_SUGGESTIONS.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  className="chip chip-btn"
+                  aria-pressed={name === suggestion}
+                  onClick={() => setName(suggestion)}
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="field">
-            <label htmlFor="event-desc" className="field-label">A note for your group <span className="field-hint">(optional)</span></label>
-            <textarea
-              id="event-desc"
-              name="description"
-              className="textarea"
-              placeholder="Add a theme, meetup details, or delivery instructions..."
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-            />
-          </div>
-
-          <div className="grid-2">
-            <div className="field">
-              <label htmlFor="exchange-date" className="field-label">
-                Exchange date <span className="required-star" aria-hidden="true">*</span>
-              </label>
+            <span className="field-label">Gift exchange date</span>
+            <div className="wizard-preset-row">
+              {QUICK_DATES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`wizard-preset-btn${selectedDatePreset === item.id ? ' is-active' : ''}`}
+                  aria-pressed={selectedDatePreset === item.id}
+                  onClick={() => handleDatePreset(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            {(selectedDatePreset === 'other' || !QUICK_DATES.some((d) => d.id === exchangeDate)) && (
               <input
                 id="exchange-date"
-                name="exchangeDate"
                 type="date"
-                className="input"
-                required
+                className="input mt-1"
                 min={getLocalDate()}
                 value={exchangeDate}
                 onChange={(event) => setExchangeDate(event.target.value)}
               />
-            </div>
-            <div className="field">
-              <label htmlFor="min-participants" className="field-label">
-                Minimum participants
-              </label>
-              <input
-                id="min-participants"
-                name="minParticipants"
-                type="number"
-                min="3"
-                max="50"
-                className="input"
-                required
-                value={minParticipants}
-                onChange={(event) => setMinParticipants(event.target.value)}
-              />
-            </div>
+            )}
           </div>
 
           <div className="grid-2">
             <div className="field">
-              <label htmlFor="event-budget" className="field-label">
-                Gift budget <span className="required-star" aria-hidden="true">*</span>
-              </label>
-              <input
-                id="event-budget"
-                name="budget"
-                type="number"
-                min="1"
-                className="input"
-                required
-                value={budget}
-                onChange={(event) => setBudget(event.target.value)}
-              />
+              <span className="field-label">Gift budget</span>
+              <div className="wizard-preset-row">
+                {QUICK_BUDGETS.map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    className={`wizard-preset-btn${selectedBudgetPreset === amt ? ' is-active' : ''}`}
+                    aria-pressed={selectedBudgetPreset === amt}
+                    onClick={() => handleBudgetPreset(amt)}
+                  >
+                    {amt === 'other' ? 'Other' : formatCurrency(Number(amt), currency)}
+                  </button>
+                ))}
+              </div>
+              {selectedBudgetPreset === 'other' && (
+                <input
+                  id="event-budget"
+                  type="number"
+                  min="1"
+                  className="input mt-1"
+                  value={budget}
+                  onChange={(event) => setBudget(event.target.value)}
+                  placeholder="Enter custom budget"
+                />
+              )}
             </div>
+
             <div className="field">
               <label htmlFor="event-currency" className="field-label">Currency</label>
               <select
@@ -532,8 +650,27 @@ export default function CreateGroup({ user }) {
           </div>
 
           <div className="field">
+            <label className="wizard-checkbox-row">
+              <input
+                type="checkbox"
+                checked={addCustomMessage}
+                onChange={(event) => setAddCustomMessage(event.target.checked)}
+              />
+              <span><strong>Add Custom Message</strong> (shown on participant reveal &amp; invite screens)</span>
+            </label>
+            {addCustomMessage && (
+              <textarea
+                id="event-desc"
+                className="textarea mt-1"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                rows={3}
+              />
+            )}
+          </div>
+
+          <div className="field">
             <label htmlFor="join-code" className="field-label">Group invite code</label>
-            <span id="join-code-hint" className="field-hint">Share this code so friends can join later.</span>
             <div className="setup-code-row">
               <input
                 id="join-code"
@@ -541,7 +678,6 @@ export default function CreateGroup({ user }) {
                 className="input mono-code-input"
                 required
                 minLength={4}
-                aria-describedby="join-code-hint"
                 value={joinCode}
                 onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
               />
@@ -552,78 +688,191 @@ export default function CreateGroup({ user }) {
             </div>
           </div>
 
-          <label className="setup-eco-option">
-            <input
-              type="checkbox"
-              checked={sustainableDefault}
-              onChange={(event) => setSustainableDefault(event.target.checked)}
-            />
-            <span>
-              <strong><Leaf size={15} aria-hidden="true" /> Make this a sustainable gift exchange</strong>
-              <span className="field-hint">Prioritise handmade, reusable, and low-waste gift ideas.</span>
-            </span>
-          </label>
-        </fieldset>
-
-        <fieldset className="setup-stage" hidden={step !== 3} disabled={step !== 3}>
-          <div className="setup-stage-heading">
-            <span className="setup-eyebrow">Step 4 of 4</span>
-            <h2>Ready to publish?</h2>
-            <p>Review your Secret Santa setup before creating the group.</p>
-          </div>
-
-          <div className="setup-review">
-            <div className="setup-review-item">
-              <Users size={18} aria-hidden="true" />
-              <span><strong>{participantNames.length}</strong> participants</span>
+          <div className="gift-eco-control" data-active={sustainableDefault ? 'true' : 'false'}>
+            <div className="gift-eco-icon"><Leaf size={19} aria-hidden="true" /></div>
+            <div className="gift-eco-copy">
+              <strong>Sustainable Gift Mode</strong>
+              <span>Prioritise handmade, reusable, local, and low-waste gift ideas</span>
             </div>
-            <div className="setup-review-item">
-              <ShieldAlert size={18} aria-hidden="true" />
-              <span><strong>{restrictionsEnabled ? exclusions.length : 0}</strong> restrictions</span>
-            </div>
-            <div className="setup-review-item">
-              <CalendarDays size={18} aria-hidden="true" />
-              <span>Exchange date: <strong>{exchangeDate}</strong></span>
-            </div>
-            <div className="setup-review-item">
-              <Gift size={18} aria-hidden="true" />
-              <span>Gift budget: <strong>{currency} {Number(budget || 0).toLocaleString()}</strong></span>
-            </div>
-          </div>
-
-          <div className="status-banner info">
-            <Lock size={17} aria-hidden="true" />
-            <span>Publishing creates your group and invite code. You can draw names from your dashboard once everyone is ready.</span>
-          </div>
-        </fieldset>
-
-        <div className="setup-actions">
-          <Link to="/" className="btn btn-ghost setup-cancel">Cancel</Link>
-          {step > 0 && (
             <button
               type="button"
-              className="btn btn-secondary"
-              onClick={() => {
-                setError('');
-                setStep((current) => current - 1);
-              }}
+              className="gift-eco-switch"
+              role="switch"
+              aria-checked={sustainableDefault}
+              aria-label="Sustainable Gift Mode"
+              onClick={() => setSustainableDefault((previous) => !previous)}
             >
-              <ArrowLeft size={16} aria-hidden="true" />
-              Back
+              <span />
             </button>
+          </div>
+        </fieldset>
+
+        {/* STEP 4: PUBLISH, GENERATING, EMAIL SAVE & SHARE LINKS */}
+        <fieldset className="setup-stage" hidden={step !== 3} disabled={step !== 3}>
+          {publishPhase === 'review' && (
+            <>
+              <div className="setup-stage-heading">
+                <span className="setup-eyebrow">Step 4 of 4</span>
+                <h2>Ready to publish?</h2>
+                <p>Review your setup. Invite participants to join before the organizer draws names.</p>
+              </div>
+
+              <div className="setup-review">
+                <div className="setup-review-item">
+                  <Users size={18} aria-hidden="true" />
+                  <span><strong>{allParticipantNames.length}</strong> participants</span>
+                </div>
+                <div className="setup-review-item">
+                  <ShieldAlert size={18} aria-hidden="true" />
+                  <span><strong>{uniquePairRestrictions}</strong> two-way restriction(s)</span>
+                </div>
+                <div className="setup-review-item">
+                  <CalendarDays size={18} aria-hidden="true" />
+                  <span>Exchange date: <strong>{exchangeDate}</strong></span>
+                </div>
+                <div className="setup-review-item">
+                  <Gift size={18} aria-hidden="true" />
+                  <span>Budget: <strong>{formatCurrency(Number(budget || 0), currency)}</strong></span>
+                </div>
+              </div>
+            </>
           )}
-          {step < STEPS.length - 1 ? (
-            <button type="button" className="btn btn-primary" onClick={handleContinue}>
-              Continue
-              <ArrowRight size={16} aria-hidden="true" />
-            </button>
-          ) : (
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              <Sparkles size={16} aria-hidden="true" />
-              {busy ? 'Publishing...' : 'Publish Secret Santa'}
-            </button>
+
+          {publishPhase === 'generating' && (
+            <div className="wizard-generating-state" role="status">
+              <Loader2 size={36} className="wizard-spinner" aria-hidden="true" />
+              <h2>Creating your exchange...</h2>
+              <p>Preparing the invitation links and saving your group settings.</p>
+            </div>
           )}
-        </div>
+
+          {publishPhase === 'share' && createdEvent && (
+            <div className="wizard-share-screen">
+              <div className="setup-stage-heading">
+                <span className="badge badge-emerald mb-1">
+                  <Check size={13} aria-hidden="true" />
+                  Event Published · Draw Pending
+                </span>
+                <h2>Share Your Invitations</h2>
+                <p>
+                  Invite each participant to join and add a wishlist. Once everyone has joined, draw names privately from your Dashboard.
+                </p>
+              </div>
+
+              <div className="gift-tabs" role="tablist" aria-label="Invitation link type">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={shareTab === 'universal'}
+                  className={`gift-tab-btn${shareTab === 'universal' ? ' is-active' : ''}`}
+                  onClick={() => setShareTab('universal')}
+                >
+                  Universal Shared Link
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={shareTab === 'personalized'}
+                  className={`gift-tab-btn${shareTab === 'personalized' ? ' is-active' : ''}`}
+                  onClick={() => setShareTab('personalized')}
+                >
+                  Name-Specific Links ({invitedMembers.length})
+                </button>
+              </div>
+
+              {shareTab === 'universal' ? (
+                <div className="wizard-share-panel">
+                  <span className="field-hint">
+                    Share this group link. Participants sign in, choose their name, and join before the organizer draws.
+                  </span>
+                  <div className="wizard-copy-row">
+                    <input
+                      type="text"
+                      readOnly
+                      className="input"
+                      value={universalLink}
+                      aria-label="Universal shared invite link"
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => handleCopy('universal', universalLink)}
+                    >
+                      {copiedKey === 'universal' ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                      {copiedKey === 'universal' ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <ul className="wizard-personal-links" aria-label="Name-specific invite links">
+                  {invitedMembers.map((member) => {
+                    const personalUrl = `${window.location.origin}/join?code=${encodeURIComponent(
+                      createdEvent.joinCode
+                    )}&participant=${encodeURIComponent(member.id)}`;
+                    return (
+                      <li key={member.id} className="wizard-personal-link-row">
+                        <span className="wizard-accordion-person">
+                          <span className="avatar-dot" aria-hidden="true">
+                            {member.name.charAt(0).toUpperCase()}
+                          </span>
+                          <strong>{member.name}</strong>
+                        </span>
+                        <span className="wizard-personal-url" title={personalUrl}>
+                          <Link2 size={13} aria-hidden="true" />
+                          <span>…&amp;participant={member.id.slice(0, 10)}</span>
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleCopy(member.id, personalUrl)}
+                        >
+                          {copiedKey === member.id ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                          {copiedKey === member.id ? 'Copied' : 'Copy'}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              <div className="flex-wrap mt-2">
+                <Link to={`/dashboard?eventId=${encodeURIComponent(createdEvent.id)}`} className="btn btn-primary">
+                  Go to Dashboard
+                </Link>
+              </div>
+            </div>
+          )}
+        </fieldset>
+
+        {publishPhase === 'review' && (
+          <div className="setup-actions">
+            <Link to="/dashboard" className="btn btn-ghost setup-cancel">Cancel</Link>
+            {step > 0 && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setError('');
+                  setStep((current) => current - 1);
+                }}
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+                Back
+              </button>
+            )}
+            {step < STEPS.length - 1 ? (
+              <button type="button" className="btn btn-primary" onClick={handleContinue}>
+                Continue
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            ) : (
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                <Sparkles size={16} aria-hidden="true" />
+                {busy ? 'Publishing...' : 'Publish Event'}
+              </button>
+            )}
+          </div>
+        )}
       </form>
     </div>
   );

@@ -11,10 +11,16 @@ export default function JoinGroup({ user }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const [code, setCode] = useState(() => searchParams.get('code') || 'ECOSWAP6');
-  const [participantId, setParticipantId] = useState('');
+  const requestedCode = searchParams.get('code') || '';
+  const [code, setCode] = useState(() => requestedCode || 'ECOSWAP6');
+  const requestedParticipantId =
+    requestedCode.toUpperCase() === code.trim().toUpperCase()
+      ? searchParams.get('participant') || ''
+      : '';
+  const [participantId, setParticipantId] = useState(requestedParticipantId);
   const [previewEvent, setPreviewEvent] = useState(null);
   const [error, setError] = useState('');
+  const [invalidInvite, setInvalidInvite] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -33,7 +39,20 @@ export default function JoinGroup({ user }) {
         const found = await getEventByCode(clean);
         if (active) {
           setPreviewEvent(found);
-          const availableInvite = found?.members?.find(
+          const requestedInvite = requestedParticipantId
+            ? found?.members?.find(
+                (member) => member.id === requestedParticipantId && member.id.startsWith('guest-')
+              )
+            : null;
+          if (requestedParticipantId && found && !requestedInvite) {
+            setParticipantId('');
+            setInvalidInvite(true);
+            setError('This name-specific invitation has already been claimed or is no longer available.');
+            return;
+          }
+          setInvalidInvite(false);
+          setError('');
+          const availableInvite = requestedInvite || found?.members?.find(
             (member) => member.id.startsWith('guest-') || member.id === user?.id
           );
           setParticipantId(availableInvite?.id || '');
@@ -46,7 +65,7 @@ export default function JoinGroup({ user }) {
     return () => {
       active = false;
     };
-  }, [code, user]);
+  }, [code, requestedParticipantId, user]);
 
   const handleJoin = async (e) => {
     e.preventDefault();
@@ -156,7 +175,11 @@ export default function JoinGroup({ user }) {
           </div>
         )}
 
-        <button type="submit" className="btn btn-primary" disabled={busy || !previewEvent}>
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={busy || !previewEvent || invalidInvite}
+        >
           <UserPlus size={17} aria-hidden="true" />
           <span>{busy ? 'Joining...' : 'Join Event & Set Wishlist'}</span>
         </button>
