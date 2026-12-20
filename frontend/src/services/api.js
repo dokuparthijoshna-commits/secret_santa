@@ -602,6 +602,9 @@ export async function removeParticipant(eventId, participantId, resetDraw = fals
   const evt = store.events[idx];
   const target = evt.members.find((m) => m.id === participantId);
   if (!target) throw new Error('Participant not found.');
+  if (evt.status === 'Draw Complete' && !resetDraw) {
+    throw new Error('Draw is already complete. Pass resetDraw to reopen and re-draw safely.');
+  }
   store.events[idx] = {
     ...evt,
     status: 'Registration Open',
@@ -612,6 +615,8 @@ export async function removeParticipant(eventId, participantId, resetDraw = fals
         rule.receiverName.toLowerCase() !== target.name.toLowerCase()
     ),
     assignments: {},
+    giftStatuses: {},
+    anonymousThreads: {},
   };
   saveStore(store);
   return store.events[idx];
@@ -835,7 +840,8 @@ export async function getGiftRecommendations({
 
   const filtered = catalog
     .filter((item) => {
-      const text = `${item.gift} ${item.category} ${item.ecoBadge || ''}`;
+      const sampleReason = item.buildReason([]);
+      const text = `${item.gift} ${item.category} ${item.ecoBadge || ''} ${sampleReason}`;
       return !containsDislikedTerm(text, dislikes);
     })
     .filter((item) => (!sustainableMode ? true : item.sustainable))
@@ -880,6 +886,7 @@ export async function getGiftRecommendations({
     maxBudget,
     sustainableMode,
     excludedTerms: dislikes,
+    source: 'local-catalog',
     recommendations: filtered.slice(0, 6),
   };
 }

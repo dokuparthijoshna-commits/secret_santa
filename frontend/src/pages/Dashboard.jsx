@@ -15,6 +15,7 @@ import {
   Sparkles,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import Countdown from '../components/Countdown';
 import { demoSignIn } from '../services/auth';
@@ -24,6 +25,7 @@ import {
   formatCurrency,
   getIncomingSantaInbox,
   listMyEvents,
+  removeParticipant,
   replyToAnonymousSanta,
   runBlindPreviewDraw,
 } from '../services/api';
@@ -39,6 +41,7 @@ export default function Dashboard({ user }) {
   const [copiedCode, setCopiedCode] = useState('');
   const [drawNotice, setDrawNotice] = useState('');
   const [drawError, setDrawError] = useState('');
+  const [confirmRemove, setConfirmRemove] = useState(null); // { eventId, memberId, memberName, isDrawn }
   const [loading, setLoading] = useState(true);
 
   const loadDashboard = async (activeUser) => {
@@ -100,6 +103,25 @@ export default function Dashboard({ user }) {
       await loadDashboard(user);
     } catch (err) {
       setDrawError(err.message);
+    }
+  };
+
+  const handleConfirmRemoveParticipant = async () => {
+    if (!confirmRemove) return;
+    setDrawError('');
+    setDrawNotice('');
+    try {
+      await removeParticipant(confirmRemove.eventId, confirmRemove.memberId, confirmRemove.isDrawn);
+      setDrawNotice(
+        confirmRemove.isDrawn
+          ? `${confirmRemove.memberName} was removed and the draw was reopened safely. You can draw new secret matches once enough participants are present.`
+          : `${confirmRemove.memberName} was removed from the group and any restrictions mentioning them were cleaned up.`
+      );
+      setConfirmRemove(null);
+      await loadDashboard(user);
+    } catch (err) {
+      setDrawError(err instanceof Error ? err.message : 'Unable to remove participant.');
+      setConfirmRemove(null);
     }
   };
 
@@ -426,16 +448,60 @@ export default function Dashboard({ user }) {
                       {evt.members.map((member) => {
                         const ready = Boolean(evt.wishlists?.[member.id]);
                         return (
-                          <span key={member.id} className="chip" style={{ fontSize: '0.78rem', padding: '0.24rem 0.6rem 0.24rem 0.3rem' }}>
+                          <span key={member.id} className="chip" style={{ fontSize: '0.78rem', padding: '0.24rem 0.45rem 0.24rem 0.3rem' }}>
                             <span className="avatar-dot" style={{ width: '20px', height: '20px', fontSize: '0.68rem' }} aria-hidden="true">
                               {member.name.charAt(0).toUpperCase()}
                             </span>
                             <span>{member.name}</span>
                             {ready && <Check size={12} color="#0d9488" aria-label="Wishlist ready" />}
+                            {isOrganiser && member.id !== user.id && (
+                              <button
+                                type="button"
+                                className="chip-remove"
+                                aria-label={`Remove ${member.name} from ${evt.name}`}
+                                title={isDrawn ? `Remove ${member.name} and reopen draw` : `Remove ${member.name}`}
+                                onClick={() =>
+                                  setConfirmRemove({
+                                    eventId: evt.id,
+                                    memberId: member.id,
+                                    memberName: member.name,
+                                    isDrawn,
+                                  })
+                                }
+                              >
+                                <X size={12} aria-hidden="true" />
+                              </button>
+                            )}
                           </span>
                         );
                       })}
                     </div>
+                    {confirmRemove && confirmRemove.eventId === evt.id && (
+                      <div className="status-banner error mt-1" role="alert" style={{ padding: '0.6rem 0.85rem', fontSize: '0.82rem' }}>
+                        <div className="flex-between" style={{ width: '100%', flexWrap: 'wrap', gap: '0.5rem' }}>
+                          <span>
+                            Remove <strong>{confirmRemove.memberName}</strong>?
+                            {confirmRemove.isDrawn ? ' This safely resets the current draw so you can re-draw.' : ''}
+                          </span>
+                          <div className="flex-wrap" style={{ gap: '0.35rem' }}>
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={handleConfirmRemoveParticipant}
+                            >
+                              {confirmRemove.isDrawn ? 'Remove & Reopen Draw' : 'Confirm Remove'}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => setConfirmRemove(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {isOrganiser && (

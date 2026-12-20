@@ -11,9 +11,11 @@ import {
   PutCommand,
 } from '../frontend/node_modules/@aws-sdk/lib-dynamodb/dist-es/index.js';
 import { execute } from '../frontend/amplify/functions/secret-santa-api/handler.ts';
+import { startLocalDynamoDbServer } from '../tests/local-dynamodb.ts';
 
 const PORT = Number(process.env.LOCAL_AWS_PORT || 4000);
 const ENDPOINT_URL = process.env.AWS_ENDPOINT_URL || 'http://127.0.0.1:5000';
+const USE_EMBEDDED_DB = process.argv.includes('--embedded-db') || process.env.USE_EMBEDDED_DYNAMODB === 'true';
 const TABLE_NAME = process.env.EVENT_TABLE_NAME || 'SecretSantaEvents';
 const TOKEN_SECRET = process.env.LOCAL_AUTH_SECRET || randomBytes(32).toString('hex');
 
@@ -367,6 +369,11 @@ function sendJson(res: http.ServerResponse, status: number, body: unknown) {
 }
 
 async function start() {
+  if (USE_EMBEDDED_DB) {
+    const dbPort = Number(new URL(ENDPOINT_URL).port || 5000);
+    await startLocalDynamoDbServer(dbPort);
+    console.log(`Embedded DynamoDB-compatible store listening at ${ENDPOINT_URL}`);
+  }
   await ensureTableExists();
   await seedDemoData();
 

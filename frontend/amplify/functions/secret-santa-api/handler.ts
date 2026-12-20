@@ -1,5 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import {
+  DeleteCommand,
   DynamoDBDocumentClient,
   GetCommand,
   PutCommand,
@@ -199,10 +200,161 @@ function assertMember(event: EventRecord, actorId: string) {
 function shuffle<T>(values: T[]): T[] {
   const copy = [...values];
   for (let index = copy.length - 1; index > 0; index--) {
-    const swapWith = Math.floor(Math.random() * (index + 1));
+    const swapWith = randomInt(0, index + 1);
     [copy[index], copy[swapWith]] = [copy[swapWith], copy[index]];
   }
   return copy;
+}
+
+export function validateBedrockRecommendations(
+  rawText: string,
+  options: {
+    maxBudget: number;
+    currency: string;
+    dislikes: string[];
+    sustainableMode: boolean;
+    buildRetailers: (giftTitle: string, searchTerm: string, sustainable: boolean) => Array<{ name: string; shortName: string; url: string }>;
+  }
+) {
+  const jsonStart = rawText.indexOf('{');
+  const jsonEnd = rawText.lastIndexOf('}');
+  if (jsonStart === -1 || jsonEnd <= jsonStart) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText.slice(jsonStart, jsonEnd + 1));
+  } catch {
+    return null;
+  }
+
+  const list = Array.isArray((parsed as { recommendations?: unknown })?.recommendations)
+    ? (parsed as { recommendations: Array<Record<string, unknown>> }).recommendations
+    : [];
+  if (list.length === 0) return null;
+
+  const validated = list
+    .map((item, idx) => {
+      const gift = String(item.gift || '').trim();
+      const reason = String(item.reason || '').trim();
+      const category = String(item.category || 'AI Curated Gift').trim();
+      const vibe = String(item.vibe || 'thoughtful').trim();
+      const ecoBadge = item.ecoBadge ? String(item.ecoBadge).trim() : null;
+      const sustainable = Boolean(item.sustainable || ecoBadge);
+      const rawBudget = Number(item.estimated_budget);
+      const estimated_budget = Number.isFinite(rawBudget) && rawBudget > 0
+        ? Math.min(options.maxBudget, Math.max(150, Math.round(rawBudget)))
+        : Math.min(options.maxBudget, Math.max(150, Math.round(options.maxBudget * 0.7)));
+      if (!gift || !reason) return null;
+      if (options.sustainableMode && !sustainable) return null;
+      if (containsDislikedTerm(`${gift} ${category} ${ecoBadge || ''} ${reason}`, options.dislikes)) {
+        return null;
+      }
+      const retailers = options.buildRetailers(gift, String(item.searchQuery || gift), sustainable);
+      return {
+        id: `bedrock-${idx + 1}-${gift.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`,
+        gift,
+        category,
+        vibe,
+        estimated_budget,
+        currency: options.currency,
+        reason,
+        sustainable,
+        ecoBadge: sustainable ? ecoBadge || 'Eco-Conscious Pick' : null,
+        matchedSignals: Array.isArray(item.matchedSignals)
+          ? item.matchedSignals.map(String).slice(0, 3)
+          : [],
+        buyUrl: retailers[0]?.url || '',
+        retailers,
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+
+  return validated.length > 0 ? validated.slice(0, 6) : null;
+}
+
+async function tryGenerateWithBedrock(params: {
+  recipientName: string;
+  interests: string[];
+  wishlist: string[];
+  dislikes: string[];
+  favouriteColour: string;
+  favouriteFood: string;
+  categories: string[];
+  maxBudget: number;
+  currency: string;
+  vibe: string;
+  sustainableMode: boolean;
+  buildRetailers: (giftTitle: string, searchTerm: string, sustainable: boolean) => Array<{ name: string; shortName: string; url: string }>;
+}) {
+  const modelId = process.env.BEDROCK_MODEL_ID?.trim();
+  if (!modelId || process.env.AWS_ENDPOINT_URL) {
+    return null;
+  }
+  try {
+    const moduleName = '@aws-sdk/client-bedrock-runtime';
+    const bedrockModule = (await import(moduleName)) as {
+      BedrockRuntimeClient: new (config: { region?: string }) => {
+        send: (command: unknown) => Promise<{ body?: Uint8Array }>;
+      };
+      InvokeModelCommand: new (input: {
+        modelId: string;
+        contentType: string;
+        accept: string;
+        body: string;
+      }) => unknown;
+    };
+
+    const client = new bedrockModule.BedrockRuntimeClient({
+      region: process.env.AWS_REGION || 'ap-south-1',
+    });
+
+    const prompt = [
+      'You are a Secret Santa gift recommendation assistant.',
+      'Return ONLY valid JSON of the form {"recommendations":[{gift,category,vibe,estimated_budget,reason,sustainable,ecoBadge,matchedSignals,searchQuery}]}.',
+      'Recommend 5 thoughtful, practical gifts.',
+      `Recipient: ${params.recipientName}`,
+      `Interests: ${params.interests.join(', ') || 'General'}`,
+      `Wishlist: ${params.wishlist.join(', ') || 'None specified'}`,
+      `Favourite colour: ${params.favouriteColour || 'Any'}`,
+      `Favourite food: ${params.favouriteFood || 'Any'}`,
+      `Categories: ${params.categories.join(', ') || 'Any'}`,
+      `Dislikes (STRICTLY AVOID): ${params.dislikes.join(', ') || 'None'}`,
+      `Max budget: ${params.currency} ${params.maxBudget}`,
+      `Style vibe: ${params.vibe}`,
+      `Sustainable mode only: ${params.sustainableMode ? 'YES (every gift must be handmade, reusable, local, or zero-waste)' : 'NO'}`,
+      'Rules: Never recommend disliked items. Keep estimated_budget <= max budget. Prices are illustrative estimates.',
+    ].join('\n');
+
+    const command = new bedrockModule.InvokeModelCommand({
+      modelId,
+      contentType: 'application/json',
+      accept: 'application/json',
+      body: JSON.stringify({
+        anthropic_version: 'bedrock-2023-05-31',
+        max_tokens: 900,
+        temperature: 0.4,
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    });
+
+    const response = await client.send(command);
+    if (!response.body) return null;
+    const decoded = JSON.parse(Buffer.from(response.body).toString('utf8')) as {
+      content?: Array<{ text?: string }>;
+      outputText?: string;
+    };
+    const rawText = decoded.content?.[0]?.text || decoded.outputText || '';
+    return validateBedrockRecommendations(rawText, {
+      maxBudget: params.maxBudget,
+      currency: params.currency,
+      dislikes: params.dislikes,
+      sustainableMode: params.sustainableMode,
+      buildRetailers: params.buildRetailers,
+    });
+  } catch (error) {
+    console.warn('Bedrock recommendation unavailable; falling back to local catalog.', error);
+    return null;
+  }
 }
 
 function getThreadKey(giverId: string, recipientId: string) {
@@ -636,8 +788,16 @@ export async function execute(action: string, input: Input, actorId: string, cla
         members: nextMembers,
         exclusions: nextExclusions,
         assignments: {},
+        giftStatuses: {},
+        anonymousThreads: {},
       };
       await saveEvent(updated, loaded.version);
+      await getDb().send(
+        new DeleteCommand({
+          TableName: getTableName(),
+          Key: { pk: `USER#${targetId}`, sk: `EVENT#${event.id}` },
+        })
+      );
       return safeEvent(updated);
     }
 
@@ -845,9 +1005,36 @@ export async function execute(action: string, input: Input, actorId: string, cla
         },
       ];
 
+      const bedrockRecommendations = await tryGenerateWithBedrock({
+        recipientName,
+        interests,
+        wishlist,
+        dislikes,
+        favouriteColour,
+        favouriteFood,
+        categories,
+        maxBudget,
+        currency,
+        vibe,
+        sustainableMode,
+        buildRetailers,
+      });
+
+      if (bedrockRecommendations) {
+        return {
+          recipient: recipientName,
+          currency,
+          maxBudget,
+          sustainableMode,
+          excludedTerms: dislikes,
+          source: 'bedrock',
+          recommendations: bedrockRecommendations,
+        };
+      }
+
       const recommendations = catalog
         .filter((item) => {
-          const text = `${item.gift} ${item.category} ${item.ecoBadge || ''}`;
+          const text = `${item.gift} ${item.category} ${item.ecoBadge || ''} ${item.reason}`;
           return !containsDislikedTerm(text, dislikes);
         })
         .filter((item) => (!sustainableMode ? true : item.sustainable))
@@ -886,6 +1073,7 @@ export async function execute(action: string, input: Input, actorId: string, cla
         maxBudget,
         sustainableMode,
         excludedTerms: dislikes,
+        source: 'local-catalog',
         recommendations,
       };
     }

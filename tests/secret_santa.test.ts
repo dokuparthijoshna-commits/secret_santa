@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import test, { after, before } from 'node:test';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   CreateTableCommand,
   DynamoDBClient,
 } from '../frontend/node_modules/@aws-sdk/client-dynamodb/dist-es/index.js';
-import { execute } from '../frontend/amplify/functions/secret-santa-api/handler.ts';
+import {
+  execute,
+  validateBedrockRecommendations,
+} from '../frontend/amplify/functions/secret-santa-api/handler.ts';
+import { startLocalDynamoDbServer } from './local-dynamodb.ts';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const rootDir = path.resolve(__dirname, '..');
 const motoPort = 5111;
 const endpointUrl = `http://127.0.0.1:${motoPort}`;
 const tableName = 'SecretSantaEventsTest';
@@ -21,28 +20,10 @@ process.env.AWS_REGION = 'ap-southeast-2';
 process.env.AWS_ACCESS_KEY_ID = 'test-key';
 process.env.AWS_SECRET_ACCESS_KEY = 'test-secret';
 
-let motoProcess: ReturnType<typeof spawn> | null = null;
-
-async function waitForMoto() {
-  for (let i = 0; i < 30; i++) {
-    try {
-      const res = await fetch(`${endpointUrl}/moto-api/`);
-      if (res.ok) return;
-    } catch {
-      // Wait for Moto server startup
-    }
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error('Moto AWS server did not start in time.');
-}
+let dynamoServer: Awaited<ReturnType<typeof startLocalDynamoDbServer>> | null = null;
 
 before(async () => {
-  const pythonPath = path.join(rootDir, '.venv', 'Scripts', 'python.exe');
-  motoProcess = spawn(pythonPath, ['-m', 'moto.server', '-H', '127.0.0.1', '-p', String(motoPort)], {
-    cwd: rootDir,
-    stdio: 'ignore',
-  });
-  await waitForMoto();
+  dynamoServer = await startLocalDynamoDbServer(motoPort);
 
   const client = new DynamoDBClient({
     endpoint: endpointUrl,
@@ -65,9 +46,9 @@ before(async () => {
   );
 });
 
-after(() => {
-  if (motoProcess && !motoProcess.killed) {
-    motoProcess.kill();
+after(async () => {
+  if (dynamoServer) {
+    await dynamoServer.close();
   }
 });
 
@@ -275,4 +256,146 @@ test('detects impossible exclusion constraints and supports late participant rem
     hostClaims
   ) as { members: Array<{ id: string }> };
   assert.equal(afterRemove.members.length, 2);
+});
+
+test('handles late participant dropout after draw, clears stale state, and safely reassigns', async () => {
+  const hostClaims = { name: 'Host', email: 'host@example.com' };
+  const evt = await execute(
+    'createEvent',
+    {
+      name: 'Dropout Reassignment Swap',
+      description: 'Testing post-draw dropout and safe re-draw',
+      exchangeDate: '2026-12-25',
+      budget: 1000,
+      currency: 'INR',
+      joinCode: 'DROP26',
+      minParticipants: 3,
+      includeOrganizer: true,
+      participants: [
+        { id: 'u-d1', name: 'Dev', email: 'dev@example.com' },
+        { id: 'u-d2', name: 'Maya', email: 'maya@example.com' },
+        { id: 'u-d3', name: 'Nia', email: 'nia@example.com' },
+      ],
+      exclusions: [
+        { giverId: 'g', giverName: 'Host', receiverId: 'r', receiverName: 'Nia' },
+      ],
+    },
+    'u-host',
+    hostClaims
+  ) as { id: string };
+
+  await execute('runBlindPreviewDraw', { eventId: evt.id }, 'u-host', hostClaims);
+
+  // Removing without resetDraw is blocked once draw is locked
+  await assert.rejects(
+    execute('removeParticipant', { eventId: evt.id, participantId: 'u-d3' }, 'u-host', hostClaims),
+    /Draw is already complete/
+  );
+
+  // Non-organiser cannot remove participants
+  await assert.rejects(
+    execute('removeParticipant', { eventId: evt.id, participantId: 'u-d2', resetDraw: true }, 'u-d1', {}),
+    /Only the event organiser/
+  );
+
+  // Organiser removes dropped participant Nia with resetDraw=true
+  const reopened = await execute(
+    'removeParticipant',
+    { eventId: evt.id, participantId: 'u-d3', resetDraw: true },
+    'u-host',
+    hostClaims
+  ) as { status: string; members: Array<{ id: string }>; exclusions: unknown[] };
+
+  assert.equal(reopened.status, 'Registration Open');
+  assert.equal(reopened.members.length, 3);
+  assert.equal(reopened.exclusions.length, 0);
+
+  // Re-draw succeeds validly among the remaining 3 members
+  const redraw = await execute(
+    'runBlindPreviewDraw',
+    { eventId: evt.id },
+    'u-host',
+    hostClaims
+  ) as { participantCount: number; organizerBlind: boolean };
+  assert.equal(redraw.participantCount, 3);
+  assert.equal(redraw.organizerBlind, true);
+
+  // Dropped participant can no longer view the event or assignment
+  await assert.rejects(
+    execute('getMyAssignment', { eventId: evt.id }, 'u-d3', {}),
+    /not a participant/
+  );
+
+  const receivers = new Set<string>();
+  for (const id of ['u-host', 'u-d1', 'u-d2']) {
+    const res = await execute('getMyAssignment', { eventId: evt.id }, id, {}) as {
+      drawn: boolean;
+      recipient: { id: string };
+    };
+    assert.equal(res.drawn, true);
+    assert.notEqual(res.recipient.id, id);
+    receivers.add(res.recipient.id);
+  }
+  assert.equal(receivers.size, 3);
+});
+
+test('validates Bedrock JSON output, enforces budget/dislikes/eco filters, and attaches real store links', () => {
+  const buildRetailers = (giftTitle: string) => [
+    { name: 'Buy on Amazon.in', shortName: 'Amazon', url: `https://www.amazon.in/s?k=${encodeURIComponent(giftTitle)}` },
+    { name: 'Buy on Flipkart', shortName: 'Flipkart', url: `https://www.flipkart.com/search?q=${encodeURIComponent(giftTitle)}` },
+  ];
+
+  // Rejects invalid JSON safely
+  assert.equal(
+    validateBedrockRecommendations('not json at all', {
+      maxBudget: 1000,
+      currency: 'INR',
+      dislikes: ['Perfume'],
+      sustainableMode: true,
+      buildRetailers,
+    }),
+    null
+  );
+
+  const sampleBedrock = JSON.stringify({
+    recommendations: [
+      {
+        gift: 'Luxury Perfume Set',
+        category: 'Fragrance',
+        estimated_budget: 700,
+        reason: 'Nice gift box.',
+        sustainable: true,
+      },
+      {
+        gift: 'Disposable Plastic Gadget',
+        category: 'Tech',
+        estimated_budget: 500,
+        reason: 'Fun novelty item.',
+        sustainable: false,
+      },
+      {
+        gift: 'Handcrafted Ceramic Mug',
+        category: 'Home & Cozy',
+        estimated_budget: 2500,
+        reason: 'Locally made stoneware mug.',
+        sustainable: true,
+        ecoBadge: 'Handmade',
+      },
+    ],
+  });
+
+  const validated = validateBedrockRecommendations(sampleBedrock, {
+    maxBudget: 900,
+    currency: 'INR',
+    dislikes: ['Perfume'],
+    sustainableMode: true,
+    buildRetailers,
+  });
+
+  assert.ok(validated);
+  assert.equal(validated.length, 1);
+  assert.equal(validated[0].gift, 'Handcrafted Ceramic Mug');
+  assert.equal(validated[0].estimated_budget, 900);
+  assert.ok(validated[0].buyUrl.startsWith('https://www.amazon.in/s?k='));
+  assert.equal(validated[0].retailers.length, 2);
 });

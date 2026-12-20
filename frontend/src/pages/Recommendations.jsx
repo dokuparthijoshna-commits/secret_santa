@@ -637,6 +637,7 @@ export default function Recommendations({ user }) {
             <span className="gift-results-count">
               {visibleRecommendations.length} {visibleRecommendations.length === 1 ? 'idea' : 'ideas'}
               {query && ` for “${query}”`}
+              {result.source === 'bedrock' ? ' · AI via Amazon Bedrock' : ' · Smart Local Catalog'}
             </span>
           )}
         </div>

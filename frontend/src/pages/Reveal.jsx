@@ -13,6 +13,7 @@ import AssignmentCard from '../components/AssignmentCard';
 import { demoSignIn } from '../services/auth';
 import { isCloudAmplifyConfigured } from '../services/awsBackend.js';
 import {
+  formatCurrency,
   getAnonymousThread,
   getMyAssignment,
   listMyEvents,
